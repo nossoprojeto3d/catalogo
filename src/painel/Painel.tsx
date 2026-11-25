@@ -7,6 +7,7 @@ import { definirLoja, type Banner, type Loja } from '../lib/loja';
 import { aplicarBanner, aplicarLoja, caminhoDaArte, descreverBanner, imagemPropria, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
 import { FichaBanner, ListaBanners, type PedidoBanner } from './BannersPainel';
 import { LojaPainel } from './LojaPainel';
+import { imagemDemo } from '../demo';
 import { nomeGuardado } from './chaveLocal';
 import { Configurar, Desbloquear } from './Acesso';
 import { Ficha, type Pedido } from './Ficha';
@@ -278,7 +279,8 @@ export function Painel() {
       const foto = urlFoto(codigo);
       if (foto) return foto;
     }
-    return `${import.meta.env.BASE_URL}${caminho}?v=${versaoFotos}`;
+    const demo = import.meta.env.VITE_DEMO ? imagemDemo(caminho) : null;
+    return demo ?? `${import.meta.env.BASE_URL}${caminho}?v=${versaoFotos}`;
   };
 
   /* ---------- loja ---------- */
@@ -385,7 +387,12 @@ function Moldura({ sair, temAlteracao, children }: { sair?: () => void; temAlter
         </span>
         </div>
       </header>
-      {RAMO !== 'main' && <p className="bg-superficie-2 px-4 py-2 text-center text-[13px] font-medium">Modo de teste: salva só na branch teste. O site não muda.</p>}
+      {import.meta.env.VITE_DEMO ? (
+        <p className="bg-superficie-2 px-4 py-2 text-center text-[13px] font-medium">
+          Demonstração: grava só neste navegador. Qualquer chave serve.{' '}
+          <button type="button" className="min-h-8 font-semibold underline" onClick={() => { void import('../demo').then((d) => { d.limparDemo(); location.reload(); }); }}>Recomeçar</button>
+        </p>
+      ) : RAMO !== 'main' && <p className="bg-superficie-2 px-4 py-2 text-center text-[13px] font-medium">Modo de teste: salva só na branch teste. O site não muda.</p>}
       {children}
     </div>
   );

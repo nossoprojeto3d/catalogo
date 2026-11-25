@@ -6,7 +6,9 @@ import { useAlgumPainelAberto, useUI } from '../store/ui';
 import { ArteBanner } from './ArteBanner';
 
 const INTERVALO_MS = 6000;
-const urlImagem = (caminho: string) => `${import.meta.env.BASE_URL}${caminho}`;
+import { imagemDemo } from '../demo';
+
+const urlImagem = (caminho: string) => (import.meta.env.VITE_DEMO && imagemDemo(caminho)) || `${import.meta.env.BASE_URL}${caminho}`;
 
 // Carrossel simples: arrasta com o dedo (scroll-snap) e troca sozinho, parando
 // quando a pessoa interage, abre um painel ou pede menos movimento.

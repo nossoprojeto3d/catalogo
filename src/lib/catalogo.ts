@@ -188,9 +188,15 @@ export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {
 // A loja (WhatsApp, combos, avisos) passa a valer antes de as categorias chegarem na tela.
 export async function carregarCatalogo(tentativas = 2): Promise<CatalogoCarregado> {
   try {
-    const resposta = await fetch(`${import.meta.env.BASE_URL}catalogo.json?v=${Date.now()}`, { cache: 'no-store' });
-    if (!resposta.ok) throw new Error(`Não foi possível ler o catálogo: ${resposta.status}.`);
-    const arquivo: ArquivoCatalogo = await resposta.json();
+    // Demonstração local: o que foi salvo no painel de demonstração vale no lugar do arquivo.
+    const demo = import.meta.env.VITE_DEMO ? localStorage.getItem('np3d_demo_catalogo') : null;
+    let arquivo: ArquivoCatalogo;
+    if (demo) arquivo = JSON.parse(demo);
+    else {
+      const resposta = await fetch(`${import.meta.env.BASE_URL}catalogo.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!resposta.ok) throw new Error(`Não foi possível ler o catálogo: ${resposta.status}.`);
+      arquivo = await resposta.json();
+    }
     definirLoja(arquivo.loja);
     return { categorias: categoriasDoArquivo(arquivo), banners: arquivo.banners ?? [] };
   } catch (erro) {

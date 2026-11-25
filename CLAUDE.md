@@ -16,6 +16,7 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
 ## Rodar local
 
 - `npm install` uma vez; depois `npm run dev` (abre em `http://localhost:5173/catalogo/` e na rede local, pra testar no celular).
+- `npm run dev:demo`: demonstração local, sem GitHub. O painel aceita qualquer chave (senha com pelo menos 8 letras) e grava só no navegador (`src/demo.ts`, chaves `np3d_demo_*` no localStorage); o site do mesmo endereço lê essas gravações. "Recomeçar" na faixa do painel volta ao arquivo real. Fora desse comando o código da demo não entra no build.
 - `npm test`: regras de preço, mensagem do WhatsApp, painel e arquivo do catálogo (vitest, com amostras reais em `src/lib/__amostras__/`). Roda também no Action: se `catalogo.json` ficar inválido, o site não é publicado e continua na versão anterior.
 - `npm run build` gera `dist/`; `npm run preview` serve o build.
 

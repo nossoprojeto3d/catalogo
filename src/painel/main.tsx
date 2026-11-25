@@ -4,6 +4,9 @@ import { Toaster } from 'sonner';
 import { Painel } from './Painel';
 import '../styles.css';
 
+// Demonstração local (npm run dev:demo): o painel grava no navegador, não no GitHub.
+if (import.meta.env.VITE_DEMO) (await import('../demo')).instalarGithubFalso();
+
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <Painel />
