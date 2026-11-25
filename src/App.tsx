@@ -21,8 +21,9 @@ function useCarregarPlanilha() {
   const setErro = useUI((s) => s.setErro);
   useEffect(() => {
     carregarCatalogo()
-      .then((categorias) => {
-        setCatalogo(categorias);
+      .then((catalogo) => {
+        setCatalogo(catalogo);
+        const { categorias } = catalogo;
         // Item da sacola que esgotou ou saiu da planilha sai com aviso.
         const removidos = useLista.getState().conferir(categorias);
         if (removidos.length > 0) {

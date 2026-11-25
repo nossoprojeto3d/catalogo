@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { buscar, categoriasDeVarejo, interpretarCSV, linkDoNatal, lerCombos, montarCategoria, ordenarPor, queridinhos, type Produto } from './catalogo';
+import { buscar, categoriasDeVarejo, interpretarCSV, lerCombos, montarCategoria, ordenarPor, queridinhos, type Produto } from './catalogo';
 import { paginaDoProduto } from '../../scripts/plugin-compartilhar';
 import { descontoDaQuantidade, paraNumero, precoUnitario, temCombos, textoDoTotal, totalDoItem } from './preco';
 import { linkWhatsapp, mensagemAviseMe, mensagemPedido as mensagemBruta } from './whatsapp';
+import { bannersVisiveis, completarLoja, definirLoja, listarQuantidades, tonsDoFundo } from './loja';
 
 // toLocaleString põe espaço sem quebra depois de "R$"; aqui vira espaço comum pra ler melhor.
 const mensagemPedido = (...a: Parameters<typeof mensagemBruta>) => mensagemBruta(...a).replace(/\u00a0/g, ' ');
@@ -214,12 +215,11 @@ describe('abas de Natal e Brindes', () => {
     expect(nomes).toEqual(['Kids', 'Personalizados']);
   });
 
-  it('o banner de Natal usa a aba Natal quando ela tem peças', () => {
-    expect(linkDoNatal([cat('Natal'), cat('Cantinho da Fé')])).toBe('#categoria/Natal');
-  });
-
-  it('com a aba Natal vazia, o banner vai para o Cantinho da Fé', () => {
-    expect(linkDoNatal([cat('Cantinho da Fé')])).toBe('#categoria/Cantinho%20da%20F%C3%A9');
+  it('banner só aparece ligado, com imagem e com peças no destino', () => {
+    const b = (destino: string, extra = {}) => ({ id: destino, ativo: true, titulo: 'T', texto: '', botao: 'B', destino, fundo: '#17492f', imagem: 'x.jpg', forma: 'arco' as const, ...extra });
+    const categorias = [cat('Natal'), cat('Brindes'), { nome: 'Vazia', produtos: [] }];
+    const lista = [b('#categoria/Natal'), b('#categoria/Cantinho%20da%20F%C3%A9'), b('#categoria/Vazia'), b('#brindes'), b('#produtos', { ativo: false }), b('#produtos', { imagem: '' })];
+    expect(bannersVisiveis(lista, categorias).map((x) => x.destino)).toEqual(['#categoria/Natal', '#brindes']);
   });
 });
 
@@ -261,5 +261,43 @@ describe('queridinhos.json da página principal', async () => {
     ] };
     const lista = listaDeBrindes(arquivo as never, ['BRI-01.jpg', 'BRI-02.jpg', 'KID-01.jpg']);
     expect(lista.map((p) => p.codigo)).toEqual(['BRI-01']);
+  });
+});
+
+describe('loja editada no painel', () => {
+  it('arquivo antigo, sem loja, usa os valores de antes', () => {
+    const l = completarLoja(undefined);
+    expect(l.whatsapp).toBe('5562993152843');
+    expect(l.combos.map((c) => c.quantidade)).toEqual([10, 30, 50]);
+    expect(l.categoriasBrindes).toEqual(['Brindes']);
+  });
+
+  it('limpa o que vem do painel', () => {
+    const l = completarLoja({ whatsapp: '+55 (62) 99315-2843', instagram: '@outra', combos: [{ quantidade: 30, desconto: 200 }, { quantidade: 10, desconto: 5 }] });
+    expect(l.whatsapp).toBe('5562993152843');
+    expect(l.instagram).toBe('outra');
+    expect(l.combos).toEqual([{ quantidade: 10, desconto: 5 }, { quantidade: 30, desconto: 90 }]);
+  });
+
+  it('combos e WhatsApp seguem a loja carregada', () => {
+    definirLoja({ whatsapp: '5511999990000', combos: [{ quantidade: 20, desconto: 10 }] });
+    const p = produto({ categoria: 'Brindes', preco: '10,00' });
+    expect(linkWhatsapp('oi')).toContain('wa.me/5511999990000');
+    expect(totalDoItem(p, 20)).toBe(180);
+    expect(totalDoItem(p, 10)).toBe(100);
+    definirLoja(undefined);
+    expect(totalDoItem(p, 10)).toBe(95);
+  });
+
+  it('escreve a lista de quantidades', () => {
+    expect(listarQuantidades([10, 30, 50])).toBe('10, 30 ou 50');
+    expect(listarQuantidades([10, 30], 'e')).toBe('10 e 30');
+    expect(listarQuantidades([10])).toBe('10');
+  });
+
+  it('texto do banner fica legível em qualquer fundo', () => {
+    expect(tonsDoFundo('#17492f').escuro).toBe(true);
+    expect(tonsDoFundo('#c6f432').botao).toBe('#1a1d0c');
+    expect(tonsDoFundo('#eef0e7').texto).toBe('#1a1d0c');
   });
 });

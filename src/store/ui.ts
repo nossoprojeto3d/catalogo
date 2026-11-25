@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { Categoria, Produto } from '../lib/catalogo';
+import type { Categoria, CatalogoCarregado, Produto } from '../lib/catalogo';
+import type { Banner } from '../lib/loja';
 
 export type Pagina =
   | { tipo: 'inicio' }
@@ -8,6 +9,7 @@ export type Pagina =
 
 type Estado = {
   categorias: Categoria[];
+  banners: Banner[];
   status: 'carregando' | 'pronto' | 'erro';
   pagina: Pagina;
   produtoAberto: Produto | null;
@@ -15,7 +17,7 @@ type Estado = {
   listaAberta: boolean;
   buscaAberta: boolean;
   menuAberto: boolean;
-  setCatalogo: (categorias: Categoria[]) => void;
+  setCatalogo: (catalogo: CatalogoCarregado) => void;
   setErro: () => void;
   setPagina: (p: Pagina) => void;
   abrirProduto: (p: Produto | null) => void;
@@ -27,6 +29,7 @@ type Estado = {
 
 export const useUI = create<Estado>((set) => ({
   categorias: [],
+  banners: [],
   status: 'carregando',
   pagina: { tipo: 'inicio' },
   produtoAberto: null,
@@ -34,7 +37,7 @@ export const useUI = create<Estado>((set) => ({
   listaAberta: false,
   buscaAberta: false,
   menuAberto: false,
-  setCatalogo: (categorias) => set({ categorias, status: 'pronto' }),
+  setCatalogo: ({ categorias, banners }) => set({ categorias, banners, status: 'pronto' }),
   setErro: () => set({ status: 'erro' }),
   setPagina: (pagina) => set({ pagina }),
   abrirProduto: (produtoAberto) => set({ produtoAberto }),

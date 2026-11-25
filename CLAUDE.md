@@ -21,14 +21,15 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
 
 ## Arquivos
 
-- `src/lib/config.ts`: número do WhatsApp, `ABAS_BRINDES`, `QUANTIDADES_COMBO`, descontos e tamanho do lote.
+- `src/lib/config.ts`: só o que não muda pelo painel (quantidade máxima e tamanho do lote).
+- `src/lib/loja.ts`: tipos e regras dos banners e da loja (`banners` e `loja` em `catalogo.json`). `definirLoja` vale ao carregar o catálogo; `loja()`, `quantidadesCombo()`, `descontoDoCombo()` e `ehCategoriaDeBrindes()` substituem as antigas constantes. Arquivo sem `loja` usa `LOJA_PADRAO` (os valores de antes). `tonsDoFundo` escolhe a cor do texto e do botão pelo fundo.
 - `src/lib/catalogo.ts`: leitura de `catalogo.json`, montagem das categorias, combos, ordenação, queridinhos, busca. O leitor de CSV continua aqui para a importação e os testes.
-- `src/painel/`: `Painel` (telas e salvamento), `Acesso` (configurar e senha), `Lista`, `Ficha`, `github.ts` (gravação), `chaveLocal.ts` (chave cifrada), `foto.ts` (foto em 1200×900 no aparelho), `promptFoto.ts` (texto do botão Copiar prompt), `pecas.ts` (regras, testadas em `painel.test.ts`).
+- `src/painel/`: `Painel` (abas Peças, Banners e Loja, telas e salvamento), `BannersPainel` (lista com ordem e ficha do banner com prévia celular/computador), `LojaPainel`, `banners.ts` (regras e prompt da arte, testadas em `painel.test.ts`), `Acesso` (configurar e senha), `Lista`, `Ficha`, `github.ts` (gravação), `chaveLocal.ts` (chave cifrada), `foto.ts` (foto em 1200×900 no aparelho), `promptFoto.ts` (texto do botão Copiar prompt), `pecas.ts` (regras, testadas em `painel.test.ts`).
 - `src/lib/whatsapp.ts`: texto das mensagens. O formato foi aprovado pelo usuário em 08/10/2026; não mudar sem pedir. As adições são a linha de combo (`Combo de 10 = R$ 129`), só em combos, e a versão entre parênteses depois do nome (`*1. Letreiro Feliz Natal (20 cm)* (NAT-10)`), aprovada em 08/11/2026.
 - `src/lib/preco.ts` (combo em valor inteiro, unidade com centavos), `cores.ts`, `fotos.ts`, `medicao.ts` e `efeitos.ts` (foto voando até a sacola).
 - `src/hooks/`: `useRota` (rotas por hash: `#inicio`, `#produtos`, `#categoria/<nome>`, `#brindes`, `#produto/<CODIGO>`) e `useTela` (consultas de tela e movimento reduzido).
 - `src/store/`: lista de pedido (zustand, chave `np3d_lista` no localStorage, compatível com a v2) e estado da interface.
-- `src/components/`: `Paginas` (início, produtos e brindes), `Banners` (carrossel de produtos: Natal, religiosos e criançada; os públicos ficam nos cartões logo abaixo), `Navegacao` (no celular, topo e barra de baixo), `Menu` (gaveta de categorias), `Escolhas` (cor, quantidade e combos), `CompraRapida` (painel do botão de sacola no card, quando há cor para escolher), `ListaPedido` (sacola). `TelaProduto` é tela cheia no celular (entra da direita, com "Voltar") e modal de duas colunas no computador. Garantia e cuidados ficam numa gaveta aberta por um único link, para a tela não precisar rolar.
+- `src/components/`: `Paginas` (início, produtos e brindes), `Banners` (carrossel com os banners do catálogo que estão no ar) e `ArteBanner` (um banner; usa container query `@3xl`/`@5xl` em vez de `md:`/`lg:`, para a prévia do painel mostrar celular e computador), `Navegacao` (no celular, topo e barra de baixo), `Menu` (gaveta de categorias), `Escolhas` (cor, quantidade e combos), `CompraRapida` (painel do botão de sacola no card, quando há cor para escolher), `ListaPedido` (sacola). `TelaProduto` é tela cheia no celular (entra da direita, com "Voltar") e modal de duas colunas no computador. Garantia e cuidados ficam numa gaveta aberta por um único link, para a tela não precisar rolar.
 - `scripts/`: `recolorir-logo.mjs` (logo dourada original -> limão), `vetorizar-logo.mjs` (logo -> `public/logo.svg`), `importar-planilha.mjs` (uso único, já feito: rodar de novo apaga o que foi feito no painel), `plugin-fotos.ts` (lista de fotos no build), `plugin-compartilhar.ts` (página `p/<codigo>/` de cada foto, com a prévia do link: o robô do WhatsApp não enxerga o `#`. Nome lido de `catalogo.json` no build; para testar num link temporário, `URL_DO_SITE=https://.../catalogo/ npm run build`), `padronizar-fotos.mjs` (leva foto fora do padrão a 1200×900 sem cortar o produto), `molde-foto.mjs` (gera o molde em `docs/`).
 - `public/`: `catalogo.json` (produtos), `imagens/`, `logo.png` (limão), `logo.svg`, `og-image.jpg` (imagem do link compartilhado), ícones e `medicao.js`.
 - `medicao.js`: Google Analytics 4 com aviso de cookies. É o mesmo arquivo em todos os projetos do domínio; se mudar aqui, avisar que precisa copiar pros outros. As cores do aviso são trocadas só pelo CSS do catálogo (`src/styles.css`), que também esconde o botão flutuante do WhatsApp no celular enquanto o aviso está aberto.
@@ -41,15 +42,23 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
 - Se duas pessoas salvam peças diferentes, as duas alterações ficam. Se for a mesma peça, o painel avisa e não grava por cima.
 - Tela do painel (opção escolhida pelo usuário em 05/11/2026): saudação, resumo clicável (peças, esgotadas, sem foto, queridinhos), Nova peça, busca, pílulas de categoria e etiquetas na lista. A ficha é em blocos, com prévia ao vivo do card; no computador, duas colunas. Mudança de layout aqui também passa pelos 3 rascunhos.
 - Pedido pelo WhatsApp. Não tem carrinho, pagamento nem cadastro.
-- Não há promoção no site (decisão do usuário): sem preço riscado nem selo de desconto. Exceção (08/11/2026): o banner "Kit de Natal" no topo da categoria Natal (`BannerKitNatal` em `Paginas.tsx`, números em `KIT_NATAL` no `config.ts`: 3 unidades quaisquer de Natal = 10%). É só aviso; o desconto é calculado pelo WhatsApp, não na sacola. Queridinho é um interruptor no painel; `maisVendido` 999 marca a peça sem posição definida, e o início mostra só as 8 primeiras.
-- A categoria `Brindes` alimenta a página "Brindes para seus clientes" e fica fora das categorias comuns. `Personalizados` é venda comum, sem combo. A categoria `Natal`, quando tem peças, aparece no site e vira destino do banner de Natal; vazia, o banner vai para o Cantinho da Fé.
-- Combos de 10, 30 e 50 só existem nas categorias de `ABAS_BRINDES`. Nas outras, a quantidade é só quantidade, com centavos e sem "Combo" na mensagem.
-- Desconto dos combos (`DESCONTOS_COMBO`): 10 un. 5%, 30 un. 10%, 50 un. 15%, mostrado como "de R$ 500 por R$ 425". Nos brindes, de 1 a 9 unidades vale o preço normal, sem desconto; acima disso, fora dos combos, é a combinar.
+- Não há promoção no site (decisão do usuário): sem preço riscado nem selo de desconto. Exceção (08/11/2026): avisos de promoção no topo de uma categoria (`AvisoPromocao` em `Paginas.tsx`; o primeiro é o "Kit de Natal": 3 peças de Natal = 10%), criados no painel em Loja. É só aviso; o desconto é calculado pelo WhatsApp, não na sacola. Queridinho é um interruptor no painel; `maisVendido` 999 marca a peça sem posição definida, e o início mostra só as 8 primeiras.
+- A categoria `Brindes` alimenta a página "Brindes para seus clientes" e fica fora das categorias comuns. `Personalizados` é venda comum, sem combo. Banner cujo destino está vazio (categoria sem peças) some sozinho do carrossel e volta quando houver peças.
+- Combos (hoje 10, 30 e 50, até 3, editados no painel em Loja) só existem nas categorias de brindes (`loja.categoriasBrindes`). Nas outras, a quantidade é só quantidade, com centavos e sem "Combo" na mensagem.
+- Desconto dos combos (`loja.combos`): 10 un. 5%, 30 un. 10%, 50 un. 15%, mostrado como "de R$ 500 por R$ 425". Nos brindes, de 1 a 9 unidades vale o preço normal, sem desconto; acima disso, fora dos combos, é a combinar.
 - Preço fechado do combo (campo opcional no painel, `combos` no arquivo) manda sobre o desconto naquela quantidade exata.
 - Termos: "Para você ou para presentear" e "Brindes para seus clientes", sem "lembrancinhas" nem "evento" no texto visível.
 - Produto com cores exige escolher a cor antes de pedir ou pôr na lista.
 - Versões (`versoes: [{ nome, preco }]`, opcional): o mesmo anúncio em tamanhos que só mudam o preço; foto, cores e descrição são as mesmas. Com versões, `preco` guarda o menor (card e busca mostram "a partir de") e o cliente precisa escolher a versão (pílulas acima da cor). `naVersao` troca o preço, então as regras de preço e combo não mudam. Na sacola, outra versão é outro item; versão que some do produto tira o item. No painel, bloco "Versões" (linhas nome + preço); com versões, o campo Preço some.
 - Item da sacola que esgota ou sai do catálogo é removido com aviso.
+
+## Editado pelo painel (25/11/2026)
+
+O usuário quer que tudo o que aparece no site mude pelo painel, sem mexer em código. Não volte a deixar texto, número ou banner fixo no código: o que for novo e editável entra em `catalogo.json` (`loja` ou `banners`) com padrão em `LOJA_PADRAO`.
+
+- **Banners** (aba Banners): título, frase (só no computador), botão, destino (`#produtos`, `#brindes` ou `#categoria/<nome>`), cor de fundo, formato da imagem (arco, cartão ou inteira), no ar/pausado e ordem. A arte é feita numa IA: "Copiar prompt" monta o texto com o tema e a identidade visual escolhidos (`promptDoBanner`, sem texto na imagem, 1200×900); a imagem sobe pelo painel e vai para `public/banners/<id>-<versão>.jpg` (nome novo a cada envio, a anterior é apagada). Também dá para usar a foto de uma peça (`imagens/<CODIGO>.jpg`), que nunca é apagada junto com o banner.
+- **Loja** (aba Loja): WhatsApp, Instagram, textos dos dois cartões do início, as duas linhas do rodapé, categorias de brindes, combos (quantidade e desconto) e avisos de promoção por categoria.
+- Fixos ainda: os passos de "Como pedir" e de "Brindes para seus clientes" (só o número dos combos vem da loja), as mensagens do WhatsApp (formato aprovado) e o visual.
 
 ## Visual
 
@@ -57,7 +66,7 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
 - O usuário testou barras brancas e tema preto em 05/11/2026 e preferiu o limão. Não mudar sem pedir.
 - Fontes: Archivo expandida e pesada nos títulos (classe `.titulo`), Instrument Sans no texto.
 - Botões em pílula. Ícones: Phosphor.
-- Assinatura da marca: listras de camadas de impressão (`Camadas`, classe `.camadas`) no canto dos banners e do rodapé, sempre discretas.
+- Assinatura da marca: listras de camadas de impressão (`Camadas`, classe `.camadas`) no canto dos banners e do rodapé, sempre discretas. O varal de bolinhas e as estrelas do antigo banner de Natal saíram (25/11/2026): enfeite agora vem da arte da IA.
 - Botão flutuante do WhatsApp discreto, tipo vidro: o usuário não quer que ele chame atenção.
 - Sem travessão (—) em texto visível.
 - O card em 2 colunas no celular (~375px) é onde os bugs de layout costumam aparecer.
@@ -76,7 +85,7 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
 
 Usado pelo `/conferir-site`, no celular e no desktop (`npm run build && npm run preview`):
 
-1. Início: banners trocam e levam à página certa; "Para você ou para presentear" e "Brindes para seus clientes" abrem e têm "Voltar". Produtos carregam sem a tela "Estamos ajustando o catálogo". Sem erros no console.
+1. Início: banners trocam e levam à página certa (banner com categoria vazia não aparece); "Para você ou para presentear" e "Brindes para seus clientes" abrem e têm "Voltar". Produtos carregam sem a tela "Estamos ajustando o catálogo". Sem erros no console.
 2. Trocar 3 categorias: no computador pelo menu "Categorias" e pelas pílulas; no celular pelo botão "Categoria" da página de produtos e pela barra de baixo, que abrem a mesma gaveta.
 3. Rolagem infinita: rolar até o fim de "Kids" (6 em 6), trocar de categoria e rolar de novo.
 4. Cards em 2 colunas sem vazar. Esgotados por último, com "Avise-me quando voltar" na tela do produto.
@@ -87,4 +96,4 @@ Usado pelo `/conferir-site`, no celular e no desktop (`npm run build && npm run 
 9. WhatsApp: conferir o `href` (`wa.me/5562993152843?text=...`) sem clicar.
 10. Link compartilhado `#produto/<CODIGO>` abre o produto; o "voltar" do celular fecha a tela.
 11. Aviso de cookies: no celular, o botão flutuante do WhatsApp fica escondido até a resposta e volta depois dela.
-12. Painel: "Área da loja" no rodapé abre `/catalogo/painel/`. No site oficial, sem chave real, conferir só a tela de configuração: salvar de verdade grava na `main` e publica. Para testar o resto, usar a prévia local (grava na branch `teste`) ou simular a API do GitHub no navegador.
+12. Painel: abas Peças, Banners e Loja. Em Banners, criar um banner com arte enviada, conferir a prévia de celular e computador, mudar a ordem, pausar e apagar; em Loja, salvar um combo e um aviso e conferir no site. "Área da loja" no rodapé abre `/catalogo/painel/`. No site oficial, sem chave real, conferir só a tela de configuração: salvar de verdade grava na `main` e publica. Para testar o resto, usar a prévia local (grava na branch `teste`) ou simular a API do GitHub no navegador.

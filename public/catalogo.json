@@ -1129,5 +1129,89 @@
         }
       ]
     }
-  ]
+  ],
+  "banners": [
+    {
+      "id": "natal",
+      "ativo": true,
+      "titulo": "Um Natal com mais luz",
+      "texto": "Anjinhos iluminados para decorar e presentear.",
+      "botao": "Ver peças de Natal",
+      "destino": "#categoria/Natal",
+      "fundo": "#17492f",
+      "imagem": "imagens/DEC-05.jpg",
+      "forma": "arco"
+    },
+    {
+      "id": "fe",
+      "ativo": true,
+      "titulo": "Para o seu cantinho de fé",
+      "texto": "Peças religiosas para decorar e presentear.",
+      "botao": "Ver itens religiosos",
+      "destino": "#categoria/Cantinho%20da%20F%C3%A9",
+      "fundo": "#eef0e7",
+      "imagem": "imagens/MIN-01.jpg",
+      "forma": "cartao"
+    },
+    {
+      "id": "criancada",
+      "ativo": true,
+      "titulo": "Para a criançada",
+      "texto": "Peças para brincar e soltar a imaginação.",
+      "botao": "Ver peças",
+      "destino": "#categoria/Kids",
+      "fundo": "#c6f432",
+      "imagem": "imagens/KID-07.jpg",
+      "forma": "cartao"
+    }
+  ],
+  "loja": {
+    "whatsapp": "5562993152843",
+    "instagram": "nossoprojeto3d",
+    "portas": {
+      "voce": {
+        "titulo": "Para você ou para presentear",
+        "texto": "Uma ou mais peças.",
+        "acao": "Ver peças"
+      },
+      "brindes": {
+        "titulo": "Brindes para seus clientes",
+        "texto": "Combos de 10, 30 e 50 unidades.",
+        "acao": "Ver combos"
+      }
+    },
+    "rodape": {
+      "regiao": "Atendemos Goiânia e região",
+      "envio": "Enviamos para todo o Brasil"
+    },
+    "categoriasBrindes": [
+      "Brindes"
+    ],
+    "combos": [
+      {
+        "quantidade": 10,
+        "desconto": 5
+      },
+      {
+        "quantidade": 30,
+        "desconto": 10
+      },
+      {
+        "quantidade": 50,
+        "desconto": 15
+      }
+    ],
+    "avisos": [
+      {
+        "id": "kit-natal",
+        "ativo": true,
+        "categoria": "Natal",
+        "etiqueta": "Kit de Natal",
+        "titulo": "Monte o seu kit",
+        "minimo": 3,
+        "desconto": 10,
+        "fundo": "#17492f"
+      }
+    ]
+  }
 }

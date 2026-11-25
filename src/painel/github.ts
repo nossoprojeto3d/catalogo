@@ -91,11 +91,14 @@ export type Gravacao = {
   mensagem: string;
   fotoNova?: { nome: string; base64: string };
   apagarFotos?: string[];
+  // Outros arquivos do site (imagem de banner), com o caminho a partir de public/: 'banners/x.jpg'.
+  imagens?: { caminho: string; base64: string }[];
+  apagarImagens?: string[];
 };
 
 // Tudo entra num commit só, ou não entra nada. Se outra pessoa salvou depois de
 // shaBase, o GitHub recusa a última etapa e nada é perdido.
-export async function gravar(token: string, { shaBase, arquivo, mensagem, fotoNova, apagarFotos = [] }: Gravacao): Promise<string> {
+export async function gravar(token: string, { shaBase, arquivo, mensagem, fotoNova, apagarFotos = [], imagens = [], apagarImagens = [] }: Gravacao): Promise<string> {
   const base = await chamar<{ tree: { sha: string } }>(token, `/git/commits/${shaBase}`);
   const criarBlob = (corpo: { content: string; encoding: 'utf-8' | 'base64' }) => chamar<{ sha: string }>(token, '/git/blobs', { metodo: 'POST', corpo });
   const json = await criarBlob({ content: `${JSON.stringify(arquivo, null, 2)}\n`, encoding: 'utf-8' });
@@ -107,6 +110,11 @@ export async function gravar(token: string, { shaBase, arquivo, mensagem, fotoNo
     tree.push({ path: `${PASTA_FOTOS}/${fotoNova.nome}`, mode: '100644', type: 'blob', sha: foto.sha });
   }
   for (const nome of apagarFotos) tree.push({ path: `${PASTA_FOTOS}/${nome}`, mode: '100644', type: 'blob', sha: null });
+  for (const { caminho, base64 } of imagens) {
+    const blob = await criarBlob({ content: base64, encoding: 'base64' });
+    tree.push({ path: `public/${caminho}`, mode: '100644', type: 'blob', sha: blob.sha });
+  }
+  for (const caminho of apagarImagens) tree.push({ path: `public/${caminho}`, mode: '100644', type: 'blob', sha: null });
 
   const novaArvore = await chamar<{ sha: string }>(token, '/git/trees', { metodo: 'POST', corpo: { base_tree: base.tree.sha, tree } });
   const commit = await chamar<{ sha: string }>(token, '/git/commits', { metodo: 'POST', corpo: { message: mensagem, tree: novaArvore.sha, parents: [shaBase] } });

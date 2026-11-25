@@ -1,7 +1,8 @@
 import { ArrowLeft, CaretDown, Gift, ShoppingBag } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { categoriasDeVarejo, ordenarPor, queridinhos, type Categoria, type Ordem, type Produto } from '../lib/catalogo';
-import { ABAS_BRINDES, KIT_NATAL, TAMANHO_LOTE } from '../lib/config';
+import { TAMANHO_LOTE } from '../lib/config';
+import { avisoDaCategoria, ehCategoriaDeBrindes, listarQuantidades, loja, quantidadesCombo, tonsDoFundo, type Aviso } from '../lib/loja';
 import { urlFoto } from '../lib/fotos';
 import { MENSAGEM_GERAL, linkWhatsapp } from '../lib/whatsapp';
 import { useUI } from '../store/ui';
@@ -17,7 +18,7 @@ function comFoto(lista: Produto[]) {
 }
 
 function produtosBrindes(categorias: Categoria[]) {
-  return categorias.filter((c) => ABAS_BRINDES.includes(c.nome)).flatMap((c) => c.produtos);
+  return categorias.filter((c) => ehCategoriaDeBrindes(c.nome)).flatMap((c) => c.produtos);
 }
 
 // Categorias da fileira do início. Brindes entra na ordem alfabética com as
@@ -91,14 +92,15 @@ export function PaginaInicio() {
   const categorias = useUI((s) => s.categorias);
   const status = useUI((s) => s.status);
   const destaques = useMemo(() => queridinhos(categorias).slice(0, 8), [categorias]);
+  const { voce, brindes } = loja().portas;
 
   return (
     <>
       <Banners />
 
       <div className={`${LARGURA} mt-4 grid gap-3 md:mt-6 md:grid-cols-2 md:gap-5`}>
-        <Porta href="#produtos" titulo="Para você ou para presentear" texto="Uma ou mais peças." acao="Ver peças" icone={<ShoppingBag size={17} />} produto={comFoto(destaques)} />
-        <Porta href="#brindes" titulo="Brindes para seus clientes" texto="Combos de 10, 30 e 50 unidades." acao="Ver combos" icone={<Gift size={17} />} produto={comFoto(produtosBrindes(categorias)) ?? comFoto(categorias.find((c) => c.nome === 'Personalizados')?.produtos ?? [])} />
+        <Porta href="#produtos" titulo={voce.titulo} texto={voce.texto} acao={voce.acao} icone={<ShoppingBag size={17} />} produto={comFoto(destaques)} />
+        <Porta href="#brindes" titulo={brindes.titulo} texto={brindes.texto} acao={brindes.acao} icone={<Gift size={17} />} produto={comFoto(produtosBrindes(categorias)) ?? comFoto(categorias.find((c) => c.nome === 'Personalizados')?.produtos ?? [])} />
       </div>
 
       {status === 'erro' ? (
@@ -183,20 +185,21 @@ function Grade({ produtos, brindes, chave }: { produtos: Produto[]; brindes?: bo
   );
 }
 
-// Aviso do kit no topo da categoria Natal, com o mesmo verde e as listras do banner do início.
-function BannerKitNatal() {
-  const { minimo, desconto } = KIT_NATAL;
+// Aviso de promoção no topo da categoria (editado no painel, em Loja). É só aviso: o desconto é dado no WhatsApp.
+function AvisoPromocao({ aviso }: { aviso: Aviso }) {
+  const { minimo, desconto } = aviso;
+  const tons = tonsDoFundo(aviso.fundo);
   return (
-    <aside aria-label="Kit de Natal" className="relative mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-[20px] bg-[#17492f] p-[18px] text-[#f6fbe6] md:mt-5 md:px-7 md:py-6">
-      <Camadas className="camadas-curta text-acento opacity-35" />
+    <aside aria-label={aviso.etiqueta || 'Promoção'} style={{ background: aviso.fundo, color: tons.texto }} className="relative mt-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 overflow-hidden rounded-[20px] p-[18px] md:mt-5 md:px-7 md:py-6">
+      <Camadas className={`camadas-curta ${tons.escuro ? 'text-acento opacity-35' : 'text-texto opacity-15'}`} />
       <div className="relative">
-        <p className="text-[12px] font-semibold uppercase tracking-[0.1em] text-acento">Kit de Natal</p>
-        <h2 className="titulo mt-1 text-[22px] text-[#f6fbe6] md:text-[28px]">Monte o seu kit</h2>
-        <p className="mt-1.5 max-w-[46ch] text-[14px] leading-snug text-[#f6fbe6]/85 md:text-[15px]">
+        {aviso.etiqueta && <p className="text-[12px] font-semibold uppercase tracking-[0.1em]" style={{ color: tons.titulo }}>{aviso.etiqueta}</p>}
+        <h2 className="titulo mt-1 text-[22px] md:text-[28px]">{aviso.titulo}</h2>
+        <p className="mt-1.5 max-w-[46ch] text-[14px] leading-snug opacity-85 md:text-[15px]">
           Leve {minimo} peças ou mais e ganhe {desconto}% de desconto<span className="hidden md:inline">. A gente aplica quando fechar o pedido no WhatsApp.</span><span className="md:hidden"> no WhatsApp.</span>
         </p>
       </div>
-      <div className="relative grid size-[84px] place-content-center rounded-full bg-acento text-center leading-none text-sobre-acento md:mr-16 md:size-[104px]">
+      <div className="relative grid size-[84px] place-content-center rounded-full text-center leading-none md:mr-16 md:size-[104px]" style={{ background: tons.botao, color: tons.textoBotao }}>
         <span className="titulo text-[28px] md:text-[34px]">{desconto}%</span>
         <span className="mt-0.5 text-[12px] font-semibold">de desconto</span>
       </div>
@@ -213,6 +216,7 @@ export function PaginaProdutos({ categoria }: { categoria?: string }) {
     return ordenarPor(base, ordem);
   }, [todas, categorias, categoria, ordem]);
   const setMenu = useUI((s) => s.setMenuAberto);
+  const aviso = categoria ? avisoDaCategoria(categoria) : null;
   const textoPecas = `${produtos.length} ${produtos.length === 1 ? 'peça' : 'peças'}`;
   const chip = (ativo: boolean) => `shrink-0 rounded-full px-4 py-2.5 text-[14px] font-medium ring-1 ${ativo ? 'bg-acento text-sobre-acento ring-acento-forte' : 'bg-superficie ring-linha'}`;
 
@@ -221,7 +225,7 @@ export function PaginaProdutos({ categoria }: { categoria?: string }) {
       <Voltar />
       <h1 className="titulo mt-1 text-[28px] md:text-[40px]">{categoria ?? 'Para você ou para presentear'}</h1>
       {!categoria && <p className="mt-2 text-[15px] leading-relaxed text-suave md:text-[17px]">Escolha uma ou várias e feche o pedido no WhatsApp.</p>}
-      {categoria === KIT_NATAL.categoria && <BannerKitNatal />}
+      {aviso && <AvisoPromocao aviso={aviso} />}
       {/* No celular a categoria é escolhida pelo botão abaixo, que abre a gaveta. */}
       <ul className="mt-4 hidden flex-wrap gap-2 md:flex">
         <li><a href="#produtos" className={`block ${chip(!categoria)}`} aria-current={!categoria ? 'page' : undefined}>Todas</a></li>
@@ -249,10 +253,10 @@ export function PaginaProdutos({ categoria }: { categoria?: string }) {
   );
 }
 
-const PASSOS_BRINDES = [
+const passosBrindes = () => [
   ['Escolha a peça', 'Veja as opções logo abaixo.'],
   ['Coloque a sua marca', 'Nome, logo e identidade da sua empresa. Combinamos os detalhes pelo WhatsApp.'],
-  ['Feche a quantidade', 'Combos de 10, 30 ou 50 unidades, com desconto. Outra quantidade, a gente combina.'],
+  ['Feche a quantidade', `Combos de ${listarQuantidades(quantidadesCombo())} unidades, com desconto. Outra quantidade, a gente combina.`],
 ];
 
 export function PaginaBrindes() {
@@ -265,7 +269,7 @@ export function PaginaBrindes() {
       <Voltar />
       <h1 className="titulo mt-1 text-[28px] md:text-[40px]">Brindes para seus clientes</h1>
       <ol className="mt-4 grid gap-3 md:grid-cols-3 md:gap-5">
-        {PASSOS_BRINDES.map(([titulo, texto], i) => (
+        {passosBrindes().map(([titulo, texto], i) => (
           <li key={titulo} className="flex gap-3">
             <span className="grid size-9 shrink-0 place-items-center rounded-full bg-acento text-[15px] font-bold text-sobre-acento">{i + 1}</span>
             <div className="pt-1.5">

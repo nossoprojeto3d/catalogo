@@ -1,11 +1,11 @@
 import type { Produto } from './catalogo';
-import { WHATSAPP_NUMERO } from './config';
+import { loja } from './loja';
 import { emCombo, emReais, precoNaQuantidade, textoDoItem, textoDoTotal, totalDoItem } from './preco';
 
 export type ItemPedido = { produto: Produto; quantidade: number; cor: string; versao?: string };
 
 export function linkWhatsapp(mensagem: string): string {
-  return `https://wa.me/${WHATSAPP_NUMERO}?text=${encodeURIComponent(mensagem)}`;
+  return `https://wa.me/${loja().whatsapp}?text=${encodeURIComponent(mensagem)}`;
 }
 
 export const MENSAGEM_GERAL = 'Oi! Vi o catálogo de vocês e fiquei com uma dúvida.';

@@ -1,5 +1,5 @@
 import type { Produto } from './catalogo';
-import { ABAS_BRINDES, DESCONTOS_COMBO, QUANTIDADES_COMBO } from './config';
+import { descontoDoCombo, ehCategoriaDeBrindes, quantidadesCombo } from './loja';
 
 // "1.234,56" -> 1234.56 (a planilha usa vírgula decimal)
 export function paraNumero(valor: string): number {
@@ -16,7 +16,7 @@ export function precoUnitario(p: Produto): number {
 
 // Só as abas de brindes têm combo. Nas outras, 10 unidades são 10 unidades.
 export function temCombos(p: Produto): boolean {
-  return ABAS_BRINDES.includes(p.categoria);
+  return ehCategoriaDeBrindes(p.categoria);
 }
 
 // Combo: preço fechado da coluna Combos ou, sem ele, a quantidade do combo vezes o
@@ -24,17 +24,17 @@ export function temCombos(p: Produto): boolean {
 export function emCombo(p: Produto, quantidade: number): boolean {
   if (!temCombos(p)) return false;
   if ((p.combos[quantidade] ?? 0) > 0) return true;
-  return QUANTIDADES_COMBO.includes(quantidade) && precoUnitario(p) > 0;
+  return quantidadesCombo().includes(quantidade) && precoUnitario(p) > 0;
 }
 
 // Preço de cada peça na quantidade pedida, já em centavos exatos. Nas abas de
 // brindes, abaixo do menor combo vale o preço normal; acima, fora dos combos,
 // não há preço: é a combinar.
 export function precoNaQuantidade(p: Produto, quantidade: number): number {
-  if (!temCombos(p) || quantidade < QUANTIDADES_COMBO[0]) return precoUnitario(p);
+  if (!temCombos(p) || quantidade < (quantidadesCombo()[0] ?? Infinity)) return precoUnitario(p);
   if (!emCombo(p, quantidade)) return 0;
   const centavos = Math.round(precoUnitario(p) * 100);
-  return Math.round(centavos * (100 - (DESCONTOS_COMBO[quantidade] ?? 0)) / 100) / 100;
+  return Math.round(centavos * (100 - descontoDoCombo(quantidade)) / 100) / 100;
 }
 
 // Percentual real do combo. Com preço fechado na coluna Combos, é calculado a
@@ -42,7 +42,7 @@ export function precoNaQuantidade(p: Produto, quantidade: number): number {
 export function descontoDaQuantidade(p: Produto, quantidade: number): number {
   if (!temCombos(p) || !emCombo(p, quantidade)) return 0;
   const fechado = p.combos[quantidade] ?? 0;
-  if (fechado <= 0) return DESCONTOS_COMBO[quantidade] ?? 0;
+  if (fechado <= 0) return descontoDoCombo(quantidade);
   const cheio = precoUnitario(p) * quantidade;
   return cheio > 0 ? Math.max(0, Math.round((1 - Math.floor(fechado) / cheio) * 100)) : 0;
 }

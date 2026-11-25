@@ -48,7 +48,9 @@ export function aplicarPeca(arquivo: ArquivoCatalogo, peca: Peca, categoria: str
   const sem = removerPeca(arquivo, peca.codigo);
   const existe = sem.categorias.some((c) => c.nome === categoria);
   const categorias = existe ? sem.categorias : [...sem.categorias, { nome: categoria, produtos: [] }];
+  // Banners e loja seguem como estavam.
   return {
+    ...sem,
     categorias: categorias.map((c) => (c.nome === categoria
       ? { ...c, produtos: ordenarProdutos([...c.produtos, peca].map((p) => ({ ...p, categoria }))).map(({ categoria: _c, ...p }) => p) }
       : c)),
@@ -57,6 +59,7 @@ export function aplicarPeca(arquivo: ArquivoCatalogo, peca: Peca, categoria: str
 
 export function removerPeca(arquivo: ArquivoCatalogo, codigo: string): ArquivoCatalogo {
   return {
+    ...arquivo,
     categorias: arquivo.categorias.map((c) => ({ ...c, produtos: c.produtos.filter((p) => normalizar(p.codigo) !== normalizar(codigo)) })),
   };
 }

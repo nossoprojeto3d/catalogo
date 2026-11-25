@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode 
 import { toast } from 'sonner';
 import { Botao } from '../components/Botoes';
 import type { ArquivoCatalogo, Peca, Versao } from '../lib/catalogo';
-import { ABAS_BRINDES, QUANTIDADES_COMBO } from '../lib/config';
+import { descontoDoCombo, ehCategoriaDeBrindes, listarQuantidades, quantidadesCombo } from '../lib/loja';
 import { corDaBolinha } from '../lib/cores';
 import { paraNumero, textoPreco } from '../lib/preco';
 import { CAMPO, ROTULO } from './Acesso';
@@ -17,10 +17,10 @@ const OUTRA_CATEGORIA = '__nova__';
 const SEM_ERROS: ErrosPorCampo = { versoes: [], versaoNome: [], versaoPreco: [] };
 
 // Campo com problema: fundo rosado e borda vermelha mais grossa.
-const CAMPO_ERRO = CAMPO.replace('bg-superficie', 'bg-red-50').replace('ring-1 ring-texto/20', 'ring-2 ring-red-600');
-const campo = (erro: unknown) => (erro ? CAMPO_ERRO : CAMPO);
+export const CAMPO_ERRO = CAMPO.replace('bg-superficie', 'bg-red-50').replace('ring-1 ring-texto/20', 'ring-2 ring-red-600');
+export const campo = (erro: unknown) => (erro ? CAMPO_ERRO : CAMPO);
 
-function Aviso({ id, texto }: { id?: string; texto?: string }) {
+export function Aviso({ id, texto }: { id?: string; texto?: string }) {
   if (!texto) return null;
   return (
     <p id={id} className="mt-1.5 flex items-start gap-1.5 text-[15px] font-semibold leading-snug text-red-700">
@@ -50,7 +50,7 @@ type Props = {
 // Valor que a planilha já usava para marcar queridinho sem posição definida.
 const POSICAO_NOVO_QUERIDINHO = 999;
 
-function Interruptor({ rotulo, ajuda, ligado, mudar }: { rotulo: string; ajuda?: string; ligado: boolean; mudar: (v: boolean) => void }) {
+export function Interruptor({ rotulo, ajuda, ligado, mudar }: { rotulo: string; ajuda?: string; ligado: boolean; mudar: (v: boolean) => void }) {
   return (
     <button type="button" role="switch" aria-checked={ligado} onClick={() => mudar(!ligado)} className="flex min-h-11 w-full items-center justify-between gap-3 py-3 text-left first:pt-0 last:pb-0">
       <span>
@@ -64,7 +64,7 @@ function Interruptor({ rotulo, ajuda, ligado, mudar }: { rotulo: string; ajuda?:
   );
 }
 
-function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
+export function Bloco({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <section className="rounded-2xl bg-superficie p-4 ring-1 ring-linha">
       <h2 className="mb-3 text-[16px] font-semibold">{titulo}</h2>
@@ -93,7 +93,7 @@ function PreviaDoCard({ nome, preco, aPartirDe, esgotada, cores, ehBrinde, foto,
       {esgotada
         ? <p className="mt-1 text-[14px] text-suave">Avise-me quando voltar</p>
         : <p className="mt-1 text-[16px] font-bold tabular-nums tracking-tight">{aPartirDe && <span className="text-[13px] font-normal text-suave">a partir de </span>}{textoPreco(paraNumero(normalizarPreco(preco)))}</p>}
-      {ehBrinde && !esgotada && <p className="mt-0.5 text-[13px] text-suave">a unidade, em combos de 10, 30 ou 50</p>}
+      {ehBrinde && !esgotada && <p className="mt-0.5 text-[13px] text-suave">a unidade, em combos de {listarQuantidades(quantidadesCombo())}</p>}
       {cores.length > 0 && !esgotada && (
         <div className="mt-1.5 flex items-center gap-1.5">
           {cores.slice(0, 4).map((c) => <span key={c} className="size-3.5 rounded-full ring-1 ring-texto/20" style={{ background: corDaBolinha(c) }} />)}
@@ -104,7 +104,7 @@ function PreviaDoCard({ nome, preco, aPartirDe, esgotada, cores, ehBrinde, foto,
   );
 }
 
-type FotoNova = { url: string; img: HTMLImageElement; x: number; y: number };
+export type FotoNova = { url: string; img: HTMLImageElement; x: number; y: number };
 
 export function Ficha({ inicial, arquivo, urlFoto, salvar, apagar, voltar, recarregar, avisarAlterado }: Props) {
   const p = inicial?.peca;
@@ -135,7 +135,7 @@ export function Ficha({ inicial, arquivo, urlFoto, salvar, apagar, voltar, recar
   const camposDaPeca = { nome, preco, categoria: categoriaFinal, esgotado: esgotada, versoes };
   const ec = tentou ? errosPorCampo(camposDaPeca) : SEM_ERROS;
   const idCategoria = categoria === OUTRA_CATEGORIA ? 'campo-nova-categoria' : 'campo-categoria';
-  const ehBrinde = ABAS_BRINDES.includes(categoriaFinal);
+  const ehBrinde = ehCategoriaDeBrindes(categoriaFinal);
 
   const versoesLimpas = limparVersoes(versoes);
   const montar = (): Omit<Peca, 'codigo'> => {
@@ -436,9 +436,9 @@ export function Ficha({ inicial, arquivo, urlFoto, salvar, apagar, voltar, recar
 
           {ehBrinde && (
             <Bloco titulo="Preço fechado dos combos">
-              <p className="text-[13px] leading-snug text-suave">Opcional. Vazio usa o desconto automático de 5, 10 e 15%.</p>
+              <p className="text-[13px] leading-snug text-suave">Opcional. Vazio usa o desconto automático de {listarQuantidades(quantidadesCombo().map(descontoDoCombo), 'e')}%.</p>
               <div className="mt-2 grid grid-cols-3 gap-2">
-                {QUANTIDADES_COMBO.map((q) => (
+                {quantidadesCombo().map((q) => (
                   <label key={q} className="block text-[14px] font-medium">{q} un.
                     <input className={`${CAMPO} mt-1 px-3 font-normal`} inputMode="decimal" aria-label={`Preço fechado de ${q} unidades`} value={combos[q] ?? ''} onChange={(e) => setCombos({ ...combos, [q]: e.target.value })} />
                   </label>

@@ -1,4 +1,4 @@
-import { ABAS_BRINDES } from './config';
+import { definirLoja, ehCategoriaDeBrindes, type Banner, type Loja } from './loja';
 import { paraNumero, precoUnitario } from './preco';
 
 export type Produto = {
@@ -137,13 +137,7 @@ export function ordenarCategorias(categorias: Categoria[]): Categoria[] {
 
 // Categorias de quem compra para si: os brindes têm página própria.
 export function categoriasDeVarejo(categorias: Categoria[]): Categoria[] {
-  return categorias.filter((c) => !ABAS_BRINDES.includes(c.nome));
-}
-
-// Aba vazia não vira categoria, então o banner só vai para Natal quando há peças.
-export function linkDoNatal(categorias: Categoria[]): string {
-  const nome = categorias.some((c) => c.nome === 'Natal') ? 'Natal' : 'Cantinho da Fé';
-  return `#categoria/${encodeURIComponent(nome)}`;
+  return categorias.filter((c) => !ehCategoriaDeBrindes(c.nome));
 }
 
 // "Os queridinhos": coluna MaisVendido. Número define a posição; texto
@@ -179,7 +173,8 @@ export function buscar(categorias: Categoria[], termo: string): Produto[] {
 /* ---------- Arquivo do catálogo (public/catalogo.json, editado pelo painel) ---------- */
 
 export type Peca = Omit<Produto, 'categoria'>;
-export type ArquivoCatalogo = { categorias: { nome: string; produtos: Peca[] }[] };
+export type ArquivoCatalogo = { categorias: { nome: string; produtos: Peca[] }[]; banners?: Banner[]; loja?: Partial<Loja> };
+export type CatalogoCarregado = { categorias: Categoria[]; banners: Banner[] };
 
 export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {
   return ordenarCategorias(arquivo.categorias.map((c) => ({
@@ -190,11 +185,14 @@ export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {
 
 // Uma tentativa extra antes de desistir: falha passageira de rede é
 // comum no celular e não deve levar à tela de manutenção.
-export async function carregarCatalogo(tentativas = 2): Promise<Categoria[]> {
+// A loja (WhatsApp, combos, avisos) passa a valer antes de as categorias chegarem na tela.
+export async function carregarCatalogo(tentativas = 2): Promise<CatalogoCarregado> {
   try {
     const resposta = await fetch(`${import.meta.env.BASE_URL}catalogo.json?v=${Date.now()}`, { cache: 'no-store' });
     if (!resposta.ok) throw new Error(`Não foi possível ler o catálogo: ${resposta.status}.`);
-    return categoriasDoArquivo(await resposta.json());
+    const arquivo: ArquivoCatalogo = await resposta.json();
+    definirLoja(arquivo.loja);
+    return { categorias: categoriasDoArquivo(arquivo), banners: arquivo.banners ?? [] };
   } catch (erro) {
     if (tentativas <= 1) throw erro;
     await new Promise((ok) => setTimeout(ok, 1500));

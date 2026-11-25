@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { temVersoes, type Produto } from '../lib/catalogo';
 import { corDaBolinha } from '../lib/cores';
 import { voarParaSacola } from '../lib/efeitos';
+import { listarQuantidades, quantidadesCombo } from '../lib/loja';
 import { paraNumero, precoUnitario, textoPreco } from '../lib/preco';
 import { useLista } from '../store/lista';
 import { useUI } from '../store/ui';
@@ -56,7 +57,7 @@ export function CardProduto({ produto, brindes = false, prioridade = false }: { 
         </div>
         <div className="min-w-0 pt-1">
           {produto.esgotado ? <span className="text-[14px] text-suave">Avise-me quando voltar</span> : <Preco produto={produto} />}
-          {brindes && !produto.esgotado && <p className="mt-0.5 text-[13px] text-suave">a unidade, em combos de 10, 30 ou 50</p>}
+          {brindes && !produto.esgotado && <p className="mt-0.5 text-[13px] text-suave">a unidade, em combos de {listarQuantidades(quantidadesCombo())}</p>}
           {produto.cores.length > 0 && !produto.esgotado && (
             <div className="mt-1.5 flex items-center gap-1.5" aria-label={`${produto.cores.length} cores`}>
               {produto.cores.slice(0, 4).map((c) => (

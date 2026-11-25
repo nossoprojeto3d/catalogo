@@ -1,7 +1,8 @@
 import { CaretDown, Check, Minus, Plus } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
 import { naVersao, temVersoes, type Produto } from '../lib/catalogo';
-import { QUANTIDADE_MAXIMA, QUANTIDADES_COMBO } from '../lib/config';
+import { QUANTIDADE_MAXIMA } from '../lib/config';
+import { quantidadesCombo } from '../lib/loja';
 import { corDaBolinha } from '../lib/cores';
 import { medir } from '../lib/medicao';
 import { descontoDaQuantidade, emReaisInteiro, precoUnitario, temCombos, textoDoItem, totalDoItem } from '../lib/preco';
@@ -28,7 +29,7 @@ export function Quantidade({ valor, mudar, rotulo, compacta }: { valor: number; 
 // continua aparecendo, para o seletor não mudar a quantidade sozinho.
 // Letra de 16px para o iPhone não dar zoom ao abrir o seletor.
 export function QuantidadeDeBrinde({ valor, mudar, rotulo }: { valor: number; mudar: (n: number) => void; rotulo: string }) {
-  const opcoes = [1, ...QUANTIDADES_COMBO];
+  const opcoes = [1, ...quantidadesCombo()];
   if (!opcoes.includes(valor)) opcoes.push(valor);
   return (
     <span className="relative inline-flex">
@@ -48,7 +49,7 @@ export function QuantidadeDeBrinde({ valor, mudar, rotulo }: { valor: number; mu
 // Versão, cor e quantidade são escolhidas igual na tela do produto e na compra rápida.
 export function useEscolha(produto: Produto, quantidadeSugerida: number) {
   // Peça de brindes sempre começa no menor combo, venha de onde vier.
-  const quantidadeInicial = temCombos(produto) ? QUANTIDADES_COMBO[0] : quantidadeSugerida;
+  const quantidadeInicial = temCombos(produto) ? quantidadesCombo()[0] ?? quantidadeSugerida : quantidadeSugerida;
   // Uma versão só já vem escolhida.
   const versaoInicial = produto.versoes?.length === 1 ? produto.versoes[0].nome : '';
   const [versao, setVersao] = useState(versaoInicial);
@@ -147,7 +148,7 @@ export function SeletorQuantidade({ produto, escolha }: { produto: Produto; esco
         <>
           <p className="text-[15px] font-semibold">Quanto você precisa?</p>
           <div className="mt-2 grid grid-cols-2 gap-2">
-            {[1, ...QUANTIDADES_COMBO].map((n) => {
+            {[1, ...quantidadesCombo()].map((n) => {
               const ativo = quantidade === n;
               const valor = totalDoItem(produto, n);
               const desconto = valor > 0 ? descontoDaQuantidade(produto, n) : 0;

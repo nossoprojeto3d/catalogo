@@ -1,8 +1,12 @@
-import { ArrowLeft, SignOut } from '@phosphor-icons/react';
+import { ArrowLeft, Images, Package, SignOut, Storefront } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Botao, Logo } from '../components/Botoes';
 import { normalizar } from '../lib/catalogo';
+import { definirLoja, type Banner, type Loja } from '../lib/loja';
+import { aplicarBanner, aplicarLoja, caminhoDaArte, descreverBanner, imagemPropria, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
+import { FichaBanner, ListaBanners, type PedidoBanner } from './BannersPainel';
+import { LojaPainel } from './LojaPainel';
 import { nomeGuardado } from './chaveLocal';
 import { Configurar, Desbloquear } from './Acesso';
 import { Ficha, type Pedido } from './Ficha';
@@ -12,9 +16,19 @@ import { acharPeca, aplicarPeca, descreverMudanca, gerarCodigo, mesmaPeca, remov
 
 const AVISO_PUBLICACAO = RAMO === 'main' ? 'Aparece no site em 1 a 2 minutos.' : 'Modo de teste: salvo só na branch teste, o site não muda.';
 const MSG_PECA_MUDOU = 'Outra pessoa alterou esta peça agora há pouco. Recarregue a lista para ver a versão nova.';
+const MSG_BANNER_MUDOU = 'Outra pessoa alterou este banner agora há pouco. Recarregue para ver a versão nova.';
+const MSG_LOJA_MUDOU = 'Outra pessoa alterou a loja agora há pouco. Recarregue para ver a versão nova.';
+const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU];
 
 type Fase = 'configurar' | 'senha' | 'pronto';
-type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null };
+type Aba = 'pecas' | 'banners' | 'loja';
+type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null };
+
+const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
+  { valor: 'pecas', nome: 'Peças', icone: <Package size={18} /> },
+  { valor: 'banners', nome: 'Banners', icone: <Images size={18} /> },
+  { valor: 'loja', nome: 'Loja', icone: <Storefront size={18} /> },
+];
 
 export function Painel() {
   const [fase, setFase] = useState<Fase>(() => (nomeGuardado() ? 'senha' : 'configurar'));
@@ -25,6 +39,7 @@ export function Painel() {
   const [erroCarga, setErroCarga] = useState('');
   const [atualizando, setAtualizando] = useState(false);
   const [tela, setTela] = useState<Tela>({ tipo: 'lista' });
+  const [aba, setAba] = useState<Aba>('pecas');
   const [filtros, setFiltros] = useState<FiltrosLista>(FILTROS_INICIAIS);
   // Onde a lista estava quando a ficha abriu, para voltar no mesmo ponto.
   const rolagemDaLista = useRef(0);
@@ -33,6 +48,17 @@ export function Painel() {
   const alterado = useRef(false);
 
   const avisarAlterado = useCallback((v: boolean) => { alterado.current = v; }, []);
+
+  // Regras de combos e brindes da ficha seguem a loja do arquivo aberto.
+  useEffect(() => { if (dados) definirLoja(dados.arquivo.loja); }, [dados]);
+
+  const trocarAba = (nova: Aba) => {
+    if (nova === aba) return;
+    if (alterado.current && !confirm('Sair sem salvar as alterações?')) return;
+    alterado.current = false;
+    setAba(nova);
+    scrollTo(0, 0);
+  };
 
   const tratarChave = useCallback((falha: unknown) => {
     if (falha instanceof ErroPainel && falha.tipo === 'chave') {
@@ -84,13 +110,15 @@ export function Painel() {
     return () => window.removeEventListener('popstate', aoVoltar);
   }, []);
 
-  const abrir = (codigo: string | null) => {
+  const abrirTela = (nova: Tela) => {
     history.pushState({ ficha: true }, '');
     alterado.current = false;
     rolagemDaLista.current = scrollY;
-    setTela({ tipo: 'ficha', codigo });
+    setTela(nova);
     scrollTo(0, 0);
   };
+  const abrir = (codigo: string | null) => abrirTela({ tipo: 'ficha', codigo });
+  const abrirBanner = (id: string | null) => abrirTela({ tipo: 'banner', id });
 
   useEffect(() => {
     if (tela.tipo === 'lista') scrollTo(0, rolagemDaLista.current);
@@ -112,18 +140,17 @@ export function Painel() {
 
   // Sempre parte da versão mais nova do GitHub. Se outra pessoa salvou outra peça, as duas
   // alterações ficam; só para se a mesma peça tiver mudado depois de aberta aqui.
-  const comVersaoAtual = async (original: Localizada | null, operacao: (atual: Dados) => Promise<Dados>) => {
+  // `conferir` devolve a mensagem quando o que está sendo editado mudou no GitHub.
+  const comVersaoAtual = async (conferir: ((atual: Dados) => string | null) | null, operacao: (atual: Dados) => Promise<Dados>) => {
     for (let tentativa = 0; ; tentativa++) {
       try {
         const atual = await lerDados(token.current);
-        if (original) {
-          const agora = acharPeca(atual.arquivo, original.peca.codigo);
-          if (!agora || !mesmaPeca(agora, original)) throw new ErroPainel('conflito', MSG_PECA_MUDOU);
-        }
+        const mudou = conferir?.(atual);
+        if (mudou) throw new ErroPainel('conflito', mudou);
         setDados(await operacao(atual));
         return;
       } catch (falha) {
-        const corrida = falha instanceof ErroPainel && falha.tipo === 'conflito' && falha.message !== MSG_PECA_MUDOU;
+        const corrida = falha instanceof ErroPainel && falha.tipo === 'conflito' && !MUDOU.includes(falha.message);
         if (corrida && tentativa < 2) continue;
         if (tratarChave(falha)) return;
         throw falha;
@@ -131,9 +158,15 @@ export function Painel() {
     }
   };
 
+  const pecaMudou = (original: Localizada | null) => (atual: Dados) => {
+    if (!original) return null;
+    const agora = acharPeca(atual.arquivo, original.peca.codigo);
+    return !agora || !mesmaPeca(agora, original) ? MSG_PECA_MUDOU : null;
+  };
+
   const salvar = async ({ original, peca, categoria, foto }: Pedido) => {
     let codigoSalvo = '';
-    await comVersaoAtual(original, async (atual) => {
+    await comVersaoAtual(pecaMudou(original), async (atual) => {
       const codigo = original?.peca.codigo ?? gerarCodigo(atual.arquivo, categoria);
       const completa = { ...peca, codigo };
       const nomeFoto = `${codigo.toUpperCase()}.jpg`;
@@ -160,7 +193,7 @@ export function Painel() {
   const apagar = async (original: Localizada) => {
     const { codigo } = original.peca;
     let apagada = false;
-    await comVersaoAtual(original, async (atual) => {
+    await comVersaoAtual(pecaMudou(original), async (atual) => {
       const arquivo = removerPeca(atual.arquivo, codigo);
       const fotoAntiga = atual.fotos.get(normalizar(codigo));
       const shaCommit = await gravar(token.current, {
@@ -179,6 +212,89 @@ export function Painel() {
     fecharFicha();
   };
 
+  /* ---------- banners ---------- */
+  const bannerMudou = (original: Banner | null) => (atual: Dados) =>
+    original && !mesmoBanner(atual.arquivo.banners?.find((b) => b.id === original.id), original) ? MSG_BANNER_MUDOU : null;
+
+  const salvarBanner = async ({ original, banner, arte }: PedidoBanner) => {
+    let salvo: Banner | null = null;
+    await comVersaoAtual(bannerMudou(original), async (atual) => {
+      const final = arte ? { ...banner, imagem: caminhoDaArte(banner.id) } : banner;
+      const antiga = original?.imagem ?? '';
+      const arquivo = aplicarBanner(atual.arquivo, final);
+      const shaCommit = await gravar(token.current, {
+        shaBase: atual.shaCommit,
+        arquivo,
+        mensagem: descreverBanner(original, final, nome),
+        imagens: arte ? [{ caminho: final.imagem, base64: arte }] : [],
+        apagarImagens: antiga && antiga !== final.imagem && imagemPropria(antiga) ? [antiga] : [],
+      });
+      salvo = final;
+      return { ...atual, arquivo, shaCommit };
+    });
+    if (!salvo) return;
+    const { imagem } = salvo as Banner;
+    if (arte) setFotosRecentes((m) => new Map(m).set(`banner:${imagem}`, `data:image/jpeg;base64,${arte}`));
+    toast.success(`Banner salvo. ${AVISO_PUBLICACAO}`);
+    fecharFicha();
+  };
+
+  const apagarBanner = async (original: Banner) => {
+    let apagado = false;
+    await comVersaoAtual(bannerMudou(original), async (atual) => {
+      const arquivo = removerBanner(atual.arquivo, original.id);
+      const shaCommit = await gravar(token.current, {
+        shaBase: atual.shaCommit,
+        arquivo,
+        mensagem: `Apagar o banner "${original.titulo}" pelo painel (${nome})`,
+        apagarImagens: imagemPropria(original.imagem) ? [original.imagem] : [],
+      });
+      apagado = true;
+      return { ...atual, arquivo, shaCommit };
+    });
+    if (!apagado) return;
+    toast.success(`Banner apagado. ${AVISO_PUBLICACAO}`);
+    fecharFicha();
+  };
+
+  const mudarOrdem = async (id: string, direcao: -1 | 1) => {
+    let mudou = false;
+    await comVersaoAtual(null, async (atual) => {
+      const arquivo = moverBanner(atual.arquivo, id, direcao);
+      if (arquivo === atual.arquivo) return atual;
+      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: `Mudar a ordem dos banners pelo painel (${nome})` });
+      mudou = true;
+      return { ...atual, arquivo, shaCommit };
+    });
+    if (mudou) toast.success(`Ordem salva. ${AVISO_PUBLICACAO}`);
+  };
+
+  // Arte recém-enviada aparece na hora, antes de o site publicar.
+  const urlImagem = (caminho: string) => {
+    const recente = fotosRecentes.get(`banner:${caminho}`);
+    if (recente) return recente;
+    if (caminho.startsWith('imagens/')) {
+      const codigo = caminho.slice('imagens/'.length).replace(/\.[^.]+$/, '');
+      const foto = urlFoto(codigo);
+      if (foto) return foto;
+    }
+    return `${import.meta.env.BASE_URL}${caminho}?v=${versaoFotos}`;
+  };
+
+  /* ---------- loja ---------- */
+  const salvarLoja = async (original: Loja, loja: Loja) => {
+    let salva = false;
+    await comVersaoAtual((atual) => (mesmaLoja(atual.arquivo, { categorias: [], loja: original }) ? null : MSG_LOJA_MUDOU), async (atual) => {
+      const arquivo = aplicarLoja(atual.arquivo, loja);
+      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a loja pelo painel (${nome})` });
+      salva = true;
+      return { ...atual, arquivo, shaCommit };
+    });
+    if (!salva) return;
+    alterado.current = false;
+    toast.success(`Loja salva. ${AVISO_PUBLICACAO}`);
+  };
+
   const recarregar = () => {
     fecharFicha();
     void carregar();
@@ -188,6 +304,7 @@ export function Painel() {
   if (fase === 'senha') return <Moldura><Desbloquear pronto={entrar} reconfigurar={() => setFase('configurar')} /></Moldura>;
 
   const emEdicao = tela.tipo === 'ficha' && dados ? (tela.codigo ? acharPeca(dados.arquivo, tela.codigo) : null) : null;
+  const bannerEmEdicao = tela.tipo === 'banner' && dados && tela.id ? dados.arquivo.banners?.find((b) => b.id === tela.id) ?? null : null;
 
   return (
     <Moldura sair={sair} temAlteracao={() => alterado.current}>
@@ -199,7 +316,33 @@ export function Painel() {
       ) : !dados ? (
         <p role="status" className="py-16 text-center text-[15px] text-suave">Abrindo o catálogo...</p>
       ) : tela.tipo === 'lista' ? (
-        <Lista nome={nome} arquivo={dados.arquivo} urlFoto={urlFoto} abrir={abrir} atualizar={() => void carregar()} atualizando={atualizando} filtros={filtros} mudarFiltros={setFiltros} />
+        <>
+          <nav aria-label="Seções do painel" className="mx-auto w-full max-w-5xl px-4 pt-3 md:px-6">
+            <div className="flex rounded-full bg-superficie p-1 ring-1 ring-linha md:w-fit">
+              {ABAS.map((a) => (
+                <button key={a.valor} type="button" onClick={() => trocarAba(a.valor)} aria-current={aba === a.valor ? 'page' : undefined} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] font-semibold md:flex-none md:px-6 ${aba === a.valor ? 'bg-acento text-sobre-acento' : 'text-texto'}`}>
+                  {a.icone} {a.nome}
+                </button>
+              ))}
+            </div>
+          </nav>
+          {aba === 'pecas' && <Lista nome={nome} arquivo={dados.arquivo} urlFoto={urlFoto} abrir={abrir} atualizar={() => void carregar()} atualizando={atualizando} filtros={filtros} mudarFiltros={setFiltros} />}
+          {aba === 'banners' && <ListaBanners arquivo={dados.arquivo} urlImagem={urlImagem} abrir={abrirBanner} mover={mudarOrdem} />}
+          {aba === 'loja' && <LojaPainel key={dados.shaCommit} arquivo={dados.arquivo} salvar={salvarLoja} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
+        </>
+      ) : tela.tipo === 'banner' ? (
+        <FichaBanner
+          key={tela.id ?? 'novo'}
+          inicial={bannerEmEdicao}
+          arquivo={dados.arquivo}
+          fotos={dados.fotos}
+          urlImagem={urlImagem}
+          salvar={salvarBanner}
+          apagar={apagarBanner}
+          voltar={() => { if (!alterado.current || confirm('Sair sem salvar as alterações?')) fecharFicha(); }}
+          recarregar={recarregar}
+          avisarAlterado={avisarAlterado}
+        />
       ) : (
         <Ficha
           key={tela.codigo ?? 'nova'}
