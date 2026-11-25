@@ -1134,35 +1134,20 @@
     {
       "id": "natal",
       "ativo": true,
-      "titulo": "Um Natal com mais luz",
-      "texto": "Anjinhos iluminados para decorar e presentear.",
-      "botao": "Ver peças de Natal",
       "destino": "#categoria/Natal",
-      "fundo": "#17492f",
-      "imagem": "imagens/DEC-05.jpg",
-      "forma": "arco"
+      "imagem": "banners/natal-mwwjfkd2.jpg"
     },
     {
       "id": "fe",
       "ativo": true,
-      "titulo": "Para o seu cantinho de fé",
-      "texto": "Peças religiosas para decorar e presentear.",
-      "botao": "Ver itens religiosos",
       "destino": "#categoria/Cantinho%20da%20F%C3%A9",
-      "fundo": "#eef0e7",
-      "imagem": "imagens/MIN-01.jpg",
-      "forma": "cartao"
+      "imagem": "banners/fe-mwwjfkd2.jpg"
     },
     {
       "id": "criancada",
       "ativo": true,
-      "titulo": "Para a criançada",
-      "texto": "Peças para brincar e soltar a imaginação.",
-      "botao": "Ver peças",
       "destino": "#categoria/Kids",
-      "fundo": "#c6f432",
-      "imagem": "imagens/KID-07.jpg",
-      "forma": "cartao"
+      "imagem": "banners/criancada-mwwjfkd2.jpg"
     }
   ],
   "loja": {

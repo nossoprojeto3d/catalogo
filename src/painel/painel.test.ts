@@ -36,10 +36,8 @@ describe('arquivo real do catálogo', () => {
     const banners = real.banners ?? [];
     expect(new Set(banners.map((b) => b.id)).size).toBe(banners.length);
     for (const b of banners) {
-      expect(b.titulo && b.botao, b.id).toBeTruthy();
       expect(b.destino, b.id).toMatch(/^#(produtos|brindes|categoria\/.+)$/);
-      expect(b.fundo, b.id).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(['arco', 'cartao', 'inteira']).toContain(b.forma);
+      expect(b.imagem, b.id).toMatch(/^banners\/.+\.jpg$/);
       if (b.imagem) expect(existsSync(`public/${b.imagem}`), `imagem de ${b.id}: ${b.imagem}`).toBe(true);
     }
   });
@@ -113,7 +111,7 @@ describe('painel', () => {
 });
 
 describe('banners e loja no painel', () => {
-  const banner = (id: string, extra: Partial<Banner> = {}): Banner => ({ ...bannerVazio(id), titulo: id, destino: '#produtos', imagem: 'imagens/X.jpg', ...extra });
+  const banner = (id: string, extra: Partial<Banner> = {}): Banner => ({ ...bannerVazio(id), destino: '#produtos', imagem: `banners/${id}.jpg`, ...extra });
   const comBanners: ArquivoCatalogo = { ...arquivo, banners: [banner('a'), banner('b'), banner('c')], loja: LOJA_PADRAO };
 
   it('salvar ou apagar uma peça mantém banners e loja', () => {
@@ -125,7 +123,7 @@ describe('banners e loja no painel', () => {
   it('cria, altera, muda a ordem e apaga sem mexer no original', () => {
     const novo = aplicarBanner(comBanners, banner('d'));
     expect(novo.banners?.map((b) => b.id)).toEqual(['a', 'b', 'c', 'd']);
-    expect(aplicarBanner(novo, banner('b', { titulo: 'Novo' })).banners?.[1].titulo).toBe('Novo');
+    expect(aplicarBanner(novo, banner('b', { destino: '#brindes' })).banners?.[1].destino).toBe('#brindes');
     expect(moverBanner(comBanners, 'b', -1).banners?.map((b) => b.id)).toEqual(['b', 'a', 'c']);
     expect(moverBanner(comBanners, 'a', -1)).toBe(comBanners);
     expect(removerBanner(comBanners, 'c').banners?.map((b) => b.id)).toEqual(['a', 'b']);
@@ -138,20 +136,17 @@ describe('banners e loja no painel', () => {
   });
 
   it('avisa o que falta no banner', () => {
-    expect(errosDoBanner({ titulo: '', botao: '', destino: '' }, false)).toEqual({
-      titulo: 'Escreva o título.', botao: 'Escreva o texto do botão.', destino: 'Escolha para onde o banner leva.', imagem: 'Envie a imagem do banner.',
-    });
-    expect(errosDoBanner({ titulo: 'Natal', botao: 'Ver', destino: '#produtos' }, true)).toEqual({});
+    expect(errosDoBanner({ destino: '' }, false)).toEqual({ imagem: 'Envie a imagem do banner.', destino: 'Escolha para onde o banner leva.' });
+    expect(errosDoBanner({ destino: '#produtos' }, true)).toEqual({});
   });
 
-  it('monta o prompt da arte com tema, identidade e sem texto na imagem', () => {
-    const texto = promptDoBanner({ tema: 'Dia das Mães', identidade: 'Aquarela', fundo: '#17492f', forma: 'arco', titulo: '' });
-    expect(texto).toContain('Tema: Dia das Mães.');
-    expect(texto).toContain('Identidade visual: Aquarela.');
-    expect(texto).toContain('verde natal (#17492f)');
-    expect(texto).toContain('1200 x 900');
-    expect(texto).toContain('Nenhum texto');
-    expect(texto).not.toMatch(/\n{3,}/);
+  it('monta o prompt com as medidas, a faixa segura e as observações', () => {
+    const texto = promptDoBanner('Dia das Mães. Título: Presente que dura.');
+    expect(texto).toContain('Dia das Mães. Título: Presente que dura.');
+    expect(texto).toContain('2400 x 1000 pixels');
+    expect(texto).toContain('2400 x 700');
+    expect(texto).toContain('150 pixels livres em cima');
+    expect(promptDoBanner('  ')).toContain('escreva aqui o tema');
   });
 
   it('confere a loja antes de salvar', () => {

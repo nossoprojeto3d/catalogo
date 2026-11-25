@@ -49,3 +49,29 @@ export async function prepararFoto(img: HTMLImageElement, posX: number, posY: nu
   }
   return paraBase64(blob);
 }
+
+// Banner do início: 2400×1000 (12:5), recortado sem deformar. Um pouco mais pesado que a foto
+// de peça, porque ocupa a largura toda da tela.
+export const MEDIDA_BANNER = { largura: 2400, altura: 1000, limite: 450 * 1024 };
+
+export async function prepararBanner(img: HTMLImageElement, posX: number, posY: number): Promise<string> {
+  const { largura, altura, limite } = MEDIDA_BANNER;
+  const canvas = document.createElement('canvas');
+  canvas.width = largura;
+  canvas.height = altura;
+  const contexto = canvas.getContext('2d');
+  if (!contexto) throw new Error('Não foi possível preparar a imagem.');
+  const proporcao = largura / altura;
+  const w = Math.min(img.naturalWidth, img.naturalHeight * proporcao);
+  const h = w / proporcao;
+  contexto.fillStyle = '#fff';
+  contexto.fillRect(0, 0, largura, altura);
+  contexto.imageSmoothingQuality = 'high';
+  contexto.drawImage(img, ((img.naturalWidth - w) * posX) / 100, ((img.naturalHeight - h) * posY) / 100, w, h, 0, 0, largura, altura);
+  let blob = await paraBlob(canvas, 0.86);
+  for (const qualidade of [0.8, 0.72, 0.64, 0.56]) {
+    if (blob.size <= limite) break;
+    blob = await paraBlob(canvas, qualidade);
+  }
+  return paraBase64(blob);
+}

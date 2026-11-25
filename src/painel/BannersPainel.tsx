@@ -1,20 +1,21 @@
-import { ArrowDown, ArrowLeft, ArrowUp, Check, Copy, Desktop, DeviceMobile, ImageSquare, Plus, Trash } from '@phosphor-icons/react';
+import { ArrowDown, ArrowLeft, ArrowUp, Copy, DownloadSimple, Info, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Botao } from '../components/Botoes';
 import { ArteBanner } from '../components/ArteBanner';
-import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
-import { CORES_DE_FUNDO, destinoDisponivel, ehCategoriaDeBrindes, nomeDoDestino, novoId, type Banner, type FormaBanner } from '../lib/loja';
+import type { ArquivoCatalogo } from '../lib/catalogo';
+import { alturaDoBanner, BANNER, destinoDisponivel, ehCategoriaDeBrindes, nomeDoDestino, novoId, type Banner } from '../lib/loja';
 import { CAMPO, ROTULO } from './Acesso';
-import { bannerVazio, errosDoBanner, IDENTIDADES, promptDoBanner, type ErrosDoBanner } from './banners';
+import { bannerVazio, errosDoBanner, promptDoBanner, type ErrosDoBanner } from './banners';
 import { Aviso, Bloco, campo, Interruptor, type FotoNova } from './Ficha';
-import { carregarImagem, prepararFoto } from './foto';
+import { carregarImagem, prepararBanner } from './foto';
 import { ErroPainel } from './github';
 
-// Banner do início em escala, do jeito que aparece no celular (375 px) ou no computador (1240 px).
-function Previa({ banner, urlImagem, posicao, largura, altura }: { banner: Banner; urlImagem: string | null; posicao?: { x: number; y: number }; largura: number; altura: number }) {
+// Banner em escala, do jeito que aparece numa tela da largura pedida (375 celular, 1440 computador).
+function Previa({ banner, urlImagem, posicao, largura }: { banner: Banner; urlImagem: string | null; posicao?: { x: number; y: number }; largura: number }) {
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(1);
+  const altura = alturaDoBanner(largura);
   useLayoutEffect(() => {
     const el = caixa.current;
     if (!el) return;
@@ -88,14 +89,11 @@ export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
             return (
               <li key={b.id} className="flex items-center gap-2 rounded-2xl bg-superficie p-2 ring-1 ring-linha">
                 <button type="button" onClick={() => abrir(b.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <span className="relative block h-[70px] w-[113px] shrink-0 overflow-hidden rounded-xl md:h-[86px] md:w-[139px]">
-                    <span className="@container absolute left-0 top-0 block w-[375px] origin-top-left scale-[0.3] md:scale-[0.37]">
-                      <ArteBanner banner={b} urlImagem={b.imagem ? urlImagem(b.imagem) : null} link={false} />
-                    </span>
+                  <span className="@container block w-[120px] shrink-0 overflow-hidden rounded-xl md:w-[168px]">
+                    <ArteBanner banner={b} urlImagem={b.imagem ? urlImagem(b.imagem) : null} link={false} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">{b.titulo || 'Sem título'}</span>
-                    <span className="mt-0.5 block truncate text-[13px] text-suave">Leva para {nomeDoDestino(b.destino) || '...'}</span>
+                    <span className="block truncate text-[15px] font-medium">Leva para {nomeDoDestino(b.destino) || '...'}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1">
                       {b.ativo ? <Etiqueta tom="noAr">No ar</Etiqueta> : <Etiqueta tom="pausado">Pausado</Etiqueta>}
                       {b.ativo && semPecas && <Etiqueta tom="alerta">Categoria vazia</Etiqueta>}
@@ -104,8 +102,8 @@ export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
                   </span>
                 </button>
                 <span className="flex shrink-0 flex-col">
-                  <button type="button" onClick={() => trocar(b.id, -1)} disabled={movendo || i === 0} aria-label={`Subir ${b.titulo}`} className="grid size-11 place-items-center rounded-full disabled:opacity-25"><ArrowUp size={18} /></button>
-                  <button type="button" onClick={() => trocar(b.id, 1)} disabled={movendo || i === banners.length - 1} aria-label={`Descer ${b.titulo}`} className="grid size-11 place-items-center rounded-full disabled:opacity-25"><ArrowDown size={18} /></button>
+                  <button type="button" onClick={() => trocar(b.id, -1)} disabled={movendo || i === 0} aria-label={`Subir o banner ${i + 1}`} className="grid size-11 place-items-center rounded-full disabled:opacity-25"><ArrowUp size={18} /></button>
+                  <button type="button" onClick={() => trocar(b.id, 1)} disabled={movendo || i === banners.length - 1} aria-label={`Descer o banner ${i + 1}`} className="grid size-11 place-items-center rounded-full disabled:opacity-25"><ArrowDown size={18} /></button>
                 </span>
               </li>
             );
@@ -121,7 +119,6 @@ export type PedidoBanner = { original: Banner | null; banner: Banner; arte?: str
 type PropsFicha = {
   inicial: Banner | null;
   arquivo: ArquivoCatalogo;
-  fotos: Map<string, string>;
   urlImagem: (caminho: string) => string | null;
   salvar: (pedido: PedidoBanner) => Promise<void>;
   apagar: (original: Banner) => Promise<void>;
@@ -130,19 +127,16 @@ type PropsFicha = {
   avisarAlterado: (alterado: boolean) => void;
 };
 
-const FORMAS: { valor: FormaBanner; nome: string }[] = [
-  { valor: 'arco', nome: 'Arco' },
-  { valor: 'cartao', nome: 'Cartão' },
-  { valor: 'inteira', nome: 'Inteira' },
-];
+// Abaixo disso a imagem fica borrada no computador.
+const LARGURA_MINIMA = 1600;
 
-export function FichaBanner({ inicial, arquivo, fotos, urlImagem, salvar, apagar, voltar, recarregar, avisarAlterado }: PropsFicha) {
-  const [b, setB] = useState<Banner>(() => inicial ?? bannerVazio(novoId('banner')));
+export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, voltar, recarregar, avisarAlterado }: PropsFicha) {
+  const [b, setB] = useState<Banner>(() => ({ ...bannerVazio(novoId('banner')), ...inicial }));
   const [arte, setArte] = useState<FotoNova | null>(null);
-  const [tela, setTela] = useState<'celular' | 'computador'>('celular');
   const [erros, setErros] = useState<string[]>([]);
   const [conflito, setConflito] = useState(false);
   const [ocupado, setOcupado] = useState(false);
+  const [baixando, setBaixando] = useState(false);
   const [tentou, setTentou] = useState(false);
   const [promptManual, setPromptManual] = useState(false);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
@@ -150,27 +144,20 @@ export function FichaBanner({ inicial, arquivo, fotos, urlImagem, salvar, apagar
   useEffect(() => () => { if (urlAberta.current) URL.revokeObjectURL(urlAberta.current); }, []);
 
   const mudar = <K extends keyof Banner>(chave: K, valor: Banner[K]) => setB((atual) => ({ ...atual, [chave]: valor }));
-  const limpo = (x: Banner): Banner => ({ ...x, titulo: x.titulo.trim(), texto: x.texto.trim(), botao: x.botao.trim(), tema: x.tema?.trim() ?? '', identidade: x.identidade?.trim() ?? '' });
-  const alterado = !!arte || JSON.stringify(limpo(b)) !== JSON.stringify(inicial ? limpo(inicial) : limpo(bannerVazio(b.id)));
+  const limpo = (x: Banner): Banner => ({ ...bannerVazio(x.id), ...x, observacoes: x.observacoes?.trim() ?? '' });
+  const alterado = !!arte || JSON.stringify(limpo(b)) !== JSON.stringify(limpo(inicial ?? bannerVazio(b.id)));
   useEffect(() => avisarAlterado(alterado), [alterado, avisarAlterado]);
 
   const ec: ErrosDoBanner = tentou ? errosDoBanner(b, !!arte || !!b.imagem) : {};
   const urlAtual = arte ? arte.url : b.imagem ? urlImagem(b.imagem) : null;
-  const prompt = promptDoBanner({ tema: b.tema ?? '', identidade: b.identidade ?? '', fundo: b.fundo, forma: b.forma, titulo: b.titulo });
+  const prompt = promptDoBanner(b.observacoes ?? '');
 
-  // Destinos: todas as peças, brindes e cada categoria (vazia avisa que o banner não aparece).
+  // Destinos: todas as peças, brindes e cada categoria comum (vazia avisa que o banner não aparece).
   const destinos = useMemo(() => [
     { valor: '#produtos', nome: nomeDoDestino('#produtos') },
     { valor: '#brindes', nome: nomeDoDestino('#brindes') },
     ...arquivo.categorias.filter((c) => !ehCategoriaDeBrindes(c.nome)).map((c) => ({ valor: `#categoria/${encodeURIComponent(c.nome)}`, nome: c.produtos.length ? c.nome : `${c.nome} (vazia)` })),
   ], [arquivo]);
-
-  const pecasComFoto = useMemo(() => arquivo.categorias.flatMap((c) => c.produtos)
-    .map((p) => ({ nome: p.nome, codigo: p.codigo, arquivo: fotos.get(normalizar(p.codigo)) }))
-    .filter((p): p is { nome: string; codigo: string; arquivo: string } => !!p.arquivo)
-    .sort((x, y) => x.codigo.localeCompare(y.codigo)), [arquivo, fotos]);
-  // A arte enviada antes continua disponível na lista, para voltar a ela.
-  const arteEnviada = inicial?.imagem && !inicial.imagem.startsWith('imagens/') ? inicial.imagem : '';
 
   const escolherArte = async (e: ChangeEvent<HTMLInputElement>) => {
     const arquivoImagem = e.target.files?.[0];
@@ -182,9 +169,34 @@ export function FichaBanner({ inicial, arquivo, fotos, urlImagem, salvar, apagar
       if (urlAberta.current) URL.revokeObjectURL(urlAberta.current);
       urlAberta.current = url;
       setArte({ url, img, x: 50, y: 50 });
+      setErros([]);
     } catch (falha) {
       URL.revokeObjectURL(url);
       setErros([(falha as Error).message]);
+    }
+  };
+
+  // Entrega o arquivo que está no site, como está.
+  const baixar = async () => {
+    if (!inicial?.imagem) return;
+    const url = urlImagem(inicial.imagem);
+    if (!url) return;
+    setBaixando(true);
+    try {
+      const resposta = await fetch(url);
+      if (!resposta.ok) throw new Error(String(resposta.status));
+      const endereco = URL.createObjectURL(await resposta.blob());
+      const link = document.createElement('a');
+      link.href = endereco;
+      link.download = `banner-${(nomeDoDestino(inicial.destino) || inicial.id).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(endereco), 30_000);
+    } catch {
+      toast.error('Não foi possível baixar. Se o banner acabou de ser salvo, espere 1 a 2 minutos e tente de novo.');
+    } finally {
+      setBaixando(false);
     }
   };
 
@@ -208,7 +220,7 @@ export function FichaBanner({ inicial, arquivo, fotos, urlImagem, salvar, apagar
     setErros([]);
     setConflito(false);
     const problemas = errosDoBanner(b, !!arte || !!b.imagem);
-    const alvo = problemas.titulo ? 'banner-titulo' : problemas.botao ? 'banner-botao' : problemas.destino ? 'banner-destino' : problemas.imagem ? 'banner-imagem' : null;
+    const alvo = problemas.imagem ? 'banner-imagem' : problemas.destino ? 'banner-destino' : null;
     if (alvo) {
       const el = document.getElementById(alvo);
       el?.focus({ preventScroll: true });
@@ -217,7 +229,7 @@ export function FichaBanner({ inicial, arquivo, fotos, urlImagem, salvar, apagar
     }
     setOcupado(true);
     try {
-      const base64 = arte ? await prepararFoto(arte.img, arte.x, arte.y) : undefined;
+      const base64 = arte ? await prepararBanner(arte.img, arte.x, arte.y) : undefined;
       await salvar({ original: inicial, banner: limpo(b), arte: base64 });
     } catch (falha) {
       tratarFalha(falha);
@@ -237,132 +249,79 @@ export function FichaBanner({ inicial, arquivo, fotos, urlImagem, salvar, apagar
     }
   };
 
-  const sobraLados = !!arte && arte.img.naturalWidth / arte.img.naturalHeight > 4 / 3 + 0.01;
-  const sobraAltura = !!arte && arte.img.naturalWidth / arte.img.naturalHeight < 4 / 3 - 0.01;
-  const botaoContorno = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-superficie px-4 text-[15px] font-semibold ring-1 ring-texto/20';
-  const segmento = (ativo: boolean) => `inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-[15px] font-semibold ${ativo ? 'bg-texto text-fundo' : 'text-texto'}`;
+  const proporcao = arte ? arte.img.naturalWidth / arte.img.naturalHeight : 0;
+  const sobraLados = !!arte && proporcao > BANNER.largura / BANNER.altura + 0.01;
+  const sobraAltura = !!arte && proporcao < BANNER.largura / BANNER.altura - 0.01;
+  const pequena = !!arte && arte.img.naturalWidth < LARGURA_MINIMA;
+  const botaoContorno = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-superficie px-4 text-[15px] font-semibold ring-1 ring-texto/20 disabled:opacity-50';
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-2 md:px-6">
       <button type="button" onClick={voltar} className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-full pl-2 pr-4 text-[16px] font-medium">
         <ArrowLeft size={22} /> Voltar
       </button>
-      <h1 className="titulo mt-1 text-[26px] md:text-[30px]">{inicial ? inicial.titulo || 'Banner' : 'Novo banner'}</h1>
+      <h1 className="titulo mt-1 text-[26px] md:text-[30px]">{inicial ? `Banner de ${nomeDoDestino(inicial.destino) || '...'}` : 'Novo banner'}</h1>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-2 md:items-start md:gap-4">
-        <div className="min-w-0 space-y-3 md:sticky md:top-3 md:space-y-4">
+      <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:items-start md:gap-4">
+        <div className="min-w-0 md:sticky md:top-3">
           <Bloco titulo="Como aparece no site">
-            <div className="mb-3 flex rounded-full bg-superficie-2 p-1" role="group" aria-label="Tamanho da prévia">
-              <button type="button" aria-pressed={tela === 'celular'} onClick={() => setTela('celular')} className={segmento(tela === 'celular')}><DeviceMobile size={18} /> Celular</button>
-              <button type="button" aria-pressed={tela === 'computador'} onClick={() => setTela('computador')} className={segmento(tela === 'computador')}><Desktop size={18} /> Computador</button>
+            <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-suave">Computador</p>
+            <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={1440} />
+            <p className="mb-2 mt-5 text-[13px] font-semibold uppercase tracking-[0.08em] text-suave">Celular</p>
+            <div className="max-w-[300px]">
+              <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={375} />
             </div>
-            {tela === 'celular'
-              ? <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={375} altura={232} />
-              : <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={1240} altura={420} />}
-            {tela === 'celular' && b.texto && <p className="mt-1.5 text-[13px] text-suave">A frase de apoio aparece só no computador.</p>}
           </Bloco>
+        </div>
 
-          <Bloco titulo="Imagem">
-            <label className={ROTULO}>Tema
-              <input className={`${CAMPO} mt-1.5 font-normal`} value={b.tema ?? ''} onChange={(e) => mudar('tema', e.target.value)} placeholder="Ex.: Dia das Mães, presentes delicados" />
+        <div className="min-w-0 space-y-3 md:space-y-4">
+          <Bloco titulo="Imagem do banner">
+            <label id="banner-imagem" tabIndex={-1} className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-4 text-center ${ec.imagem ? 'border-red-600 bg-red-50' : 'border-linha bg-superficie-2/50'}`}>
+              <span className="inline-flex items-center gap-2 text-[16px] font-semibold"><UploadSimple size={20} /> {urlAtual ? 'Trocar imagem' : 'Enviar imagem'}</span>
+              <span className="text-[13px] text-suave">{BANNER.largura} × {BANNER.altura} px, JPG ou PNG</span>
+              <input type="file" accept="image/*" className="sr-only" onChange={escolherArte} />
             </label>
-            <label className={`${ROTULO} mt-4`}>Identidade visual
-              <textarea className={`${CAMPO} mt-1.5 h-20 py-3 font-normal`} value={b.identidade ?? ''} onChange={(e) => mudar('identidade', e.target.value)} placeholder="Estilo, clima, cores de apoio" />
-            </label>
-            <ul className="sem-barra -mx-4 mt-2 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
-              {IDENTIDADES.map((ident) => {
-                const ativo = b.identidade === ident;
-                return (
-                  <li key={ident} className="shrink-0">
-                    <button type="button" aria-pressed={ativo} onClick={() => mudar('identidade', ativo ? '' : ident)} className={`inline-flex min-h-11 items-center gap-1 rounded-full px-3.5 text-[14px] font-medium ring-1 ${ativo ? 'bg-acento text-sobre-acento ring-acento-forte' : 'bg-superficie ring-linha'}`}>
-                      {ativo && <Check size={14} weight="bold" />} {ident.split(',')[0]}
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="mt-4 grid grid-cols-2 gap-2">
-              <button type="button" onClick={copiarPrompt} className={botaoContorno}><Copy size={20} /> Copiar prompt</button>
-              <label id="banner-imagem" tabIndex={-1} className={`${botaoContorno} cursor-pointer ${ec.imagem ? 'ring-2 ring-red-600' : ''}`}>
-                <ImageSquare size={20} /> {urlAtual ? 'Trocar imagem' : 'Enviar imagem'}
-                <input type="file" accept="image/*" className="sr-only" onChange={escolherArte} />
-              </label>
-            </div>
             <Aviso texto={ec.imagem} />
-            {promptManual && (
-              <label className={`${ROTULO} mt-3`}>Copie o texto abaixo
-                <textarea readOnly value={prompt} onFocus={(e) => e.currentTarget.select()} className={`${CAMPO} mt-1.5 h-40 py-3 text-[14px] font-normal`} />
-              </label>
-            )}
+            {pequena && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Imagem pequena ({arte!.img.naturalWidth} px de largura): pode ficar borrada no computador.</p>}
             {arte && (sobraLados || sobraAltura) && (
               <label className={`${ROTULO} mt-3`}>Ajustar o corte
                 <input type="range" min={0} max={100} value={sobraLados ? arte.x : arte.y} onChange={(e) => setArte({ ...arte, ...(sobraLados ? { x: Number(e.target.value) } : { y: Number(e.target.value) }) })} className="mt-2 h-8 w-full accent-[#4a6400]" />
               </label>
             )}
-            {!arte && pecasComFoto.length > 0 && (
-              <label className={`${ROTULO} mt-4`}>Ou use a foto de uma peça
-                <select className={`${CAMPO} mt-1.5 font-normal`} value={b.imagem} onChange={(e) => mudar('imagem', e.target.value)}>
-                  <option value={arteEnviada}>{arteEnviada ? 'Arte enviada' : 'Nenhuma'}</option>
-                  {pecasComFoto.map((p) => <option key={p.codigo} value={`imagens/${p.arquivo}`}>{p.codigo} · {p.nome}</option>)}
-                </select>
+            {inicial?.imagem && (
+              <button type="button" onClick={baixar} disabled={baixando} className={`${botaoContorno} mt-3 w-full`}>
+                <DownloadSimple size={20} /> {baixando ? 'Baixando...' : 'Baixar banner atual'}
+              </button>
+            )}
+
+            <div className="mt-4 flex gap-2.5 rounded-xl bg-superficie-2 p-3 text-[13px] leading-snug">
+              <Info size={18} className="mt-px shrink-0" />
+              <p>
+                No celular o banner aparece inteiro; no computador, as bordas de cima e de baixo podem ser cortadas.
+                Deixe textos e produtos na faixa central ({BANNER.largura} × {BANNER.faixaSegura} px) e use letras grandes.
+              </p>
+            </div>
+
+            <label className={`${ROTULO} mt-4`}>Observações para a IA
+              <textarea className={`${CAMPO} mt-1.5 h-28 py-3 font-normal`} value={b.observacoes ?? ''} onChange={(e) => mudar('observacoes', e.target.value)} placeholder="Ex.: Dia das Mães. Título: Presente que dura. Botão: Ver presentes. Mostrar o vaso da foto em tons de rosa." />
+            </label>
+            <button type="button" onClick={copiarPrompt} className={`${botaoContorno} mt-2 w-full`}><Copy size={20} /> Copiar prompt</button>
+            {promptManual && (
+              <label className={`${ROTULO} mt-3`}>Copie o texto abaixo
+                <textarea readOnly value={prompt} onFocus={(e) => e.currentTarget.select()} className={`${CAMPO} mt-1.5 h-40 py-3 text-[14px] font-normal`} />
               </label>
             )}
           </Bloco>
-        </div>
 
-        <div className="min-w-0 space-y-3 md:space-y-4">
-          <Bloco titulo="Texto">
-            <div className="space-y-4">
-              <div>
-                <label className={ROTULO}>Título
-                  <input id="banner-titulo" className={`${campo(ec.titulo)} mt-1.5 font-normal`} value={b.titulo} onChange={(e) => mudar('titulo', e.target.value)} maxLength={60} aria-invalid={!!ec.titulo} />
-                </label>
-                <Aviso texto={ec.titulo} />
-              </div>
-              <label className={ROTULO}>Frase de apoio
-                <input className={`${CAMPO} mt-1.5 font-normal`} value={b.texto} onChange={(e) => mudar('texto', e.target.value)} placeholder="Opcional, só no computador" />
-              </label>
-              <div>
-                <label className={ROTULO}>Botão
-                  <input id="banner-botao" className={`${campo(ec.botao)} mt-1.5 font-normal`} value={b.botao} onChange={(e) => mudar('botao', e.target.value)} maxLength={40} aria-invalid={!!ec.botao} />
-                </label>
-                <Aviso texto={ec.botao} />
-              </div>
-              <div>
-                <label className={ROTULO}>Leva para
-                  <select id="banner-destino" className={`${campo(ec.destino)} mt-1.5 font-normal`} value={b.destino} onChange={(e) => mudar('destino', e.target.value)} aria-invalid={!!ec.destino}>
-                    <option value="" disabled hidden>Escolha onde o banner leva</option>
-                    {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
-                  </select>
-                </label>
-                <Aviso texto={ec.destino} />
-                {b.destino && !destinoDisponivel(b.destino, arquivo.categorias) && <p className="mt-1.5 text-[13px] text-suave">Sem peças lá agora: o banner fica escondido até a categoria ter peças.</p>}
-              </div>
-            </div>
-          </Bloco>
-
-          <Bloco titulo="Cor de fundo">
-            <ul className="flex flex-wrap gap-2">
-              {CORES_DE_FUNDO.map((c) => (
-                <li key={c.cor}>
-                  <button type="button" onClick={() => mudar('fundo', c.cor)} aria-pressed={b.fundo === c.cor} aria-label={c.nome} title={c.nome} className={`grid size-11 place-items-center rounded-full ring-1 ring-texto/20 ${b.fundo === c.cor ? 'outline-2 outline-offset-2 outline-texto' : ''}`} style={{ background: c.cor }} />
-                </li>
-              ))}
-              <li>
-                <label className="relative grid size-11 cursor-pointer place-items-center overflow-hidden rounded-full text-[12px] font-semibold ring-1 ring-texto/20" style={{ background: 'conic-gradient(red, yellow, lime, cyan, blue, magenta, red)' }} title="Outra cor">
-                  <span className="sr-only">Outra cor</span>
-                  <input type="color" value={b.fundo} onChange={(e) => mudar('fundo', e.target.value)} className="absolute inset-0 cursor-pointer opacity-0" />
-                </label>
-              </li>
-            </ul>
-            <p className="mt-2 text-[13px] text-suave">O texto e o botão mudam de cor sozinhos para ficar legíveis.</p>
-          </Bloco>
-
-          <Bloco titulo="Formato da imagem">
-            <div className="flex rounded-full bg-superficie-2 p-1" role="group" aria-label="Formato da imagem">
-              {FORMAS.map((f) => <button key={f.valor} type="button" aria-pressed={b.forma === f.valor} onClick={() => mudar('forma', f.valor)} className={segmento(b.forma === f.valor)}>{f.nome}</button>)}
-            </div>
+          <Bloco titulo="Ao tocar no banner">
+            <label className={ROTULO}>Leva para
+              <select id="banner-destino" className={`${campo(ec.destino)} mt-1.5 font-normal`} value={b.destino} onChange={(e) => mudar('destino', e.target.value)} aria-invalid={!!ec.destino}>
+                <option value="" disabled hidden>Escolha onde o banner leva</option>
+                {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
+              </select>
+            </label>
+            <Aviso texto={ec.destino} />
+            {b.destino && !destinoDisponivel(b.destino, arquivo.categorias) && <p className="mt-1.5 text-[13px] text-suave">Sem peças lá agora: o banner fica escondido até a categoria ter peças.</p>}
           </Bloco>
 
           <Bloco titulo="Opções">

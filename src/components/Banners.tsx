@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSemMovimento } from '../hooks/useTela';
 import { bannersVisiveis } from '../lib/loja';
 import { useAlgumPainelAberto, useUI } from '../store/ui';
-import { ArteBanner } from './ArteBanner';
+import { ALTURA_BANNER, ArteBanner } from './ArteBanner';
 
 const INTERVALO_MS = 6000;
 import { imagemDemo } from '../demo';
@@ -40,7 +40,7 @@ export function Banners() {
   }, [pausado, semMovimento, painelAberto, ir, total]);
 
   // Enquanto o catálogo chega, guarda o lugar do banner para a página não pular.
-  if (status === 'carregando') return <div aria-hidden className="esqueleto h-[232px] w-full md:h-[420px]" />;
+  if (status === 'carregando') return <div className="@container"><div aria-hidden className={`esqueleto w-full ${ALTURA_BANNER}`} /></div>;
   if (total === 0) return null;
 
   const seta = 'absolute top-1/2 z-20 hidden size-11 -translate-y-1/2 place-items-center rounded-full bg-superficie/90 text-texto shadow-(--shadow-suave) lg:grid';
@@ -61,8 +61,8 @@ export function Banners() {
         <>
           <button type="button" onClick={() => ir((atual + total - 1) % total)} aria-label="Banner anterior" className={`${seta} left-4`}><CaretLeft size={20} /></button>
           <button type="button" onClick={() => ir((atual + 1) % total)} aria-label="Próximo banner" className={`${seta} right-4`}><CaretRight size={20} /></button>
-          <div className="absolute inset-x-0 bottom-2.5 z-20 flex justify-start pl-4 md:justify-center md:pl-0">
-            <div className="flex rounded-full bg-superficie/90 px-1">
+          <div className="z-20 mt-2 flex justify-center md:absolute md:inset-x-0 md:bottom-2.5 md:mt-0">
+            <div className="flex rounded-full bg-superficie-2 px-1 md:bg-superficie/90">
               {banners.map((b, i) => (
                 <button key={b.id} type="button" onClick={() => ir(i)} aria-label={`Ver banner ${i + 1} de ${total}`} aria-current={i === atual} className="grid size-7 place-items-center">
                   <span className={`size-2 rounded-full transition-colors ${i === atual ? 'bg-texto' : 'bg-texto/25'}`} />

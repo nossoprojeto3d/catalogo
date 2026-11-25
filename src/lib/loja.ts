@@ -1,26 +1,25 @@
 // Banners e configurações da loja: ficam em public/catalogo.json (chaves `banners` e `loja`)
 // e são editados pelo painel. Sem rede e sem tela: dá para testar sozinho.
 
-export type FormaBanner = 'arco' | 'cartao' | 'inteira';
-
+// Banner do início: uma imagem pronta (feita numa IA, com o texto dentro), que leva para uma página.
 export type Banner = {
   id: string;
   ativo: boolean;
-  titulo: string;
-  // Frase de apoio: só aparece no computador.
-  texto: string;
-  botao: string;
   // '#produtos', '#brindes' ou '#categoria/<nome>'.
   destino: string;
-  // Cor de fundo do banner (#rrggbb).
-  fundo: string;
-  // Caminho dentro do site: 'imagens/DEC-05.jpg' (foto de peça) ou 'banners/<id>-<versão>.jpg' (arte enviada).
+  // Caminho dentro do site: 'banners/<id>-<versão>.jpg'.
   imagem: string;
-  forma: FormaBanner;
-  // Guardados para o prompt da próxima vez.
-  tema?: string;
-  identidade?: string;
+  // O que a pessoa pediu para a IA (guardado para o prompt da próxima vez).
+  observacoes?: string;
 };
+
+// Medidas da imagem do banner. No celular aparece inteira (proporção 12:5); no computador a
+// altura para em alturaMaximaTela e as bordas de cima e de baixo são cortadas, sem passar da faixa segura.
+export const BANNER = { largura: 2400, altura: 1000, faixaSegura: 700, alturaMaximaTela: 420 };
+
+// Altura do banner numa tela de `largura` px (a mesma conta da classe ALTURA_BANNER).
+export const alturaDoBanner = (largura: number) =>
+  Math.max(Math.min((largura * BANNER.altura) / BANNER.largura, BANNER.alturaMaximaTela), (largura * BANNER.faixaSegura) / BANNER.largura);
 
 // Aviso de promoção no topo de uma categoria (o antigo Kit de Natal). É só aviso: o desconto é dado no WhatsApp.
 export type Aviso = {
@@ -105,17 +104,6 @@ export function listarQuantidades(quantidades: number[], ultimo: 'ou' | 'e' = 'o
 
 /* ---------- banners ---------- */
 
-export const CORES_DE_FUNDO = [
-  { nome: 'Verde Natal', cor: '#17492f' },
-  { nome: 'Limão', cor: '#c6f432' },
-  { nome: 'Areia', cor: '#eef0e7' },
-  { nome: 'Grafite', cor: '#1f1f1b' },
-  { nome: 'Vinho', cor: '#6b1d2a' },
-  { nome: 'Azul noite', cor: '#1b2c4a' },
-  { nome: 'Rosa claro', cor: '#f6d9dc' },
-  { nome: 'Céu', cor: '#d8ebf6' },
-];
-
 const hexValido = (cor: string) => /^#[0-9a-f]{6}$/i.test(cor);
 
 export function luminancia(cor: string): number {
@@ -125,7 +113,7 @@ export function luminancia(cor: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-// Cores do texto e do botão a partir do fundo, para nunca ficar ilegível.
+// Cores do texto e do selo do aviso de promoção a partir do fundo, para nunca ficar ilegível.
 export type Tons = { escuro: boolean; texto: string; titulo: string; botao: string; textoBotao: string };
 export function tonsDoFundo(fundo: string): Tons {
   const escuro = luminancia(fundo) < 0.2;

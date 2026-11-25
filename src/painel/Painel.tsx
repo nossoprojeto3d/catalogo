@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Botao, Logo } from '../components/Botoes';
 import { normalizar } from '../lib/catalogo';
-import { definirLoja, type Banner, type Loja } from '../lib/loja';
+import { definirLoja, nomeDoDestino, type Banner, type Loja } from '../lib/loja';
 import { aplicarBanner, aplicarLoja, caminhoDaArte, descreverBanner, imagemPropria, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
 import { FichaBanner, ListaBanners, type PedidoBanner } from './BannersPainel';
 import { LojaPainel } from './LojaPainel';
@@ -247,7 +247,7 @@ export function Painel() {
       const shaCommit = await gravar(token.current, {
         shaBase: atual.shaCommit,
         arquivo,
-        mensagem: `Apagar o banner "${original.titulo}" pelo painel (${nome})`,
+        mensagem: `Apagar o banner de ${nomeDoDestino(original.destino) || 'sem destino'} pelo painel (${nome})`,
         apagarImagens: imagemPropria(original.imagem) ? [original.imagem] : [],
       });
       apagado = true;
@@ -337,7 +337,6 @@ export function Painel() {
           key={tela.id ?? 'novo'}
           inicial={bannerEmEdicao}
           arquivo={dados.arquivo}
-          fotos={dados.fotos}
           urlImagem={urlImagem}
           salvar={salvarBanner}
           apagar={apagarBanner}
