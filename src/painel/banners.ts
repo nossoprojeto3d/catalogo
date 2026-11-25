@@ -1,5 +1,5 @@
 import type { ArquivoCatalogo } from '../lib/catalogo';
-import { completarLoja, CORES_DE_FUNDO, type Aviso, type Banner, type FormaBanner, type Loja } from '../lib/loja';
+import { completarLoja, CORES_DE_FUNDO, type Banner, type FormaBanner, type Loja } from '../lib/loja';
 
 // Regras dos banners e da loja no painel, sem tela nem internet: dá para testar sozinhas.
 
@@ -124,14 +124,11 @@ a luz e o enquadramento. Não invente peças que não existem.`,
 export const aplicarLoja = (arquivo: ArquivoCatalogo, loja: Loja): ArquivoCatalogo => ({ ...arquivo, loja });
 export const mesmaLoja = (a: ArquivoCatalogo, b: ArquivoCatalogo) => JSON.stringify(completarLoja(a.loja)) === JSON.stringify(completarLoja(b.loja));
 
-export function avisoVazio(id: string, categoria = ''): Aviso {
-  return { id, ativo: true, categoria, etiqueta: '', titulo: 'Monte o seu kit', minimo: 3, desconto: 10, fundo: CORES_DE_FUNDO[0].cor };
-}
 
-export type ErrosDaLoja = { whatsapp?: string; instagram?: string; combos?: string; avisos: Record<number, string> };
+export type ErrosDaLoja = { whatsapp?: string; instagram?: string; combos?: string };
 
 export function errosDaLoja(l: Loja): ErrosDaLoja {
-  const erros: ErrosDaLoja = { avisos: {} };
+  const erros: ErrosDaLoja = {};
   const numero = l.whatsapp.replace(/\D/g, '');
   if (!/^55\d{10,11}$/.test(numero)) erros.whatsapp = 'Use 55 + DDD + número, como 5562993152843.';
   if (!/^[a-z0-9._]{1,30}$/i.test(l.instagram.replace(/^@/, ''))) erros.instagram = 'Escreva só o @ da conta, como nossoprojeto3d.';
@@ -140,13 +137,7 @@ export function errosDaLoja(l: Loja): ErrosDaLoja {
   else if (quantidades.some((q) => !Number.isInteger(q) || q < 2 || q > 999)) erros.combos = 'Quantidade do combo entre 2 e 999.';
   else if (new Set(quantidades).size !== quantidades.length) erros.combos = 'Dois combos com a mesma quantidade.';
   else if (l.combos.some((c) => c.desconto < 0 || c.desconto > 90)) erros.combos = 'Desconto entre 0 e 90%.';
-  l.avisos.forEach((a, i) => {
-    if (!a.categoria) erros.avisos[i] = 'Escolha a categoria do aviso.';
-    else if (!a.titulo.trim()) erros.avisos[i] = 'Escreva o título do aviso.';
-    else if (!(a.minimo >= 2)) erros.avisos[i] = 'Mínimo de 2 peças.';
-    else if (!(a.desconto > 0 && a.desconto <= 90)) erros.avisos[i] = 'Desconto entre 1 e 90%.';
-  });
   return erros;
 }
 
-export const lojaSemErros = (e: ErrosDaLoja) => !e.whatsapp && !e.instagram && !e.combos && !Object.keys(e.avisos).length;
+export const lojaSemErros = (e: ErrosDaLoja) => !e.whatsapp && !e.instagram && !e.combos;

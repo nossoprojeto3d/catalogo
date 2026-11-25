@@ -156,10 +156,9 @@ describe('banners e loja no painel', () => {
 
   it('confere a loja antes de salvar', () => {
     expect(lojaSemErros(errosDaLoja(LOJA_PADRAO))).toBe(true);
-    const erros = errosDaLoja({ ...LOJA_PADRAO, whatsapp: '62993152843', combos: [{ quantidade: 10, desconto: 5 }, { quantidade: 10, desconto: 9 }], avisos: [{ id: 'x', ativo: true, categoria: '', etiqueta: '', titulo: 'T', minimo: 3, desconto: 10, fundo: '#17492f' }] });
+    const erros = errosDaLoja({ ...LOJA_PADRAO, whatsapp: '62993152843', combos: [{ quantidade: 10, desconto: 5 }, { quantidade: 10, desconto: 9 }] });
     expect(erros.whatsapp).toBeTruthy();
     expect(erros.combos).toBe('Dois combos com a mesma quantidade.');
-    expect(erros.avisos[0]).toBe('Escolha a categoria do aviso.');
     expect(aplicarLoja(arquivo, LOJA_PADRAO).categorias).toBe(arquivo.categorias);
   });
 });
