@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { categoriasDoArquivo, montarCategoria, type ArquivoCatalogo, type Peca } from '../lib/catalogo';
-import { alturaDoBanner, completarLoja, imagemDoBanner, LOJA_PADRAO, type Banner } from '../lib/loja';
-import { aplicarBanner, aplicarLoja, bannerVazio, caminhoDaArte, errosDaLoja, errosDoBanner, imagemPropria, lojaSemErros, moverBanner, promptDoBanner, removerBanner } from './banners';
+import { alturaDoBanner, completarBanner, completarLoja, LOJA_PADRAO, type Banner } from '../lib/loja';
+import { aplicarBanner, aplicarLoja, bannerSemErros, bannerVazio, descreverBanner, errosDaLoja, errosDoBanner, limparBanner, lojaSemErros, moverBanner, removerBanner } from './banners';
 import { promptDaFoto } from './promptFoto';
 import { acharPeca, aplicarPeca, descreverMudanca, errosDaPeca, gerarCodigo, mesmaPeca, normalizarPreco, removerPeca } from './pecas';
 
@@ -32,15 +32,13 @@ describe('arquivo real do catálogo', () => {
     expect(categorias.every((c) => c.produtos.length > 0 && c.produtos.every((p) => p.categoria === c.nome))).toBe(true);
   });
 
-  it('banners com imagem existente, destino válido e sem id repetido', () => {
-    const banners = real.banners ?? [];
+  it('banners completos, com foto existente, destino válido e sem id repetido', () => {
+    const banners = (real.banners ?? []).map(completarBanner);
     expect(new Set(banners.map((b) => b.id)).size).toBe(banners.length);
     for (const b of banners) {
       expect(b.destino, b.id).toMatch(/^#(produtos|brindes|categoria\/.+)$/);
-      for (const caminho of [b.imagem, b.imagemCelular]) {
-        expect(caminho, b.id).toMatch(/^banners\/.+\.jpg$/);
-        expect(existsSync(`public/${caminho}`), `imagem de ${b.id}: ${caminho}`).toBe(true);
-      }
+      expect(bannerSemErros(errosDoBanner(b)), b.id).toBe(true);
+      for (const codigo of b.fotos) expect(existsSync(`public/imagens/${codigo}.jpg`), `foto de ${b.id}: ${codigo}`).toBe(true);
     }
   });
 
@@ -113,7 +111,7 @@ describe('painel', () => {
 });
 
 describe('banners e loja no painel', () => {
-  const banner = (id: string, extra: Partial<Banner> = {}): Banner => ({ ...bannerVazio(id), destino: '#produtos', imagem: `banners/${id}.jpg`, ...extra });
+  const banner = (id: string, extra: Partial<Banner> = {}): Banner => ({ ...bannerVazio(id), titulo: 'T', destino: '#produtos', fotos: ['KID-02'], ...extra });
   const comBanners: ArquivoCatalogo = { ...arquivo, banners: [banner('a'), banner('b'), banner('c')], loja: LOJA_PADRAO };
 
   it('salvar ou apagar uma peça mantém banners e loja', () => {
@@ -132,37 +130,37 @@ describe('banners e loja no painel', () => {
     expect(comBanners.banners?.map((b) => b.id)).toEqual(['a', 'b', 'c']);
   });
 
-  it('só apaga do site a arte enviada, nunca a foto de uma peça', () => {
-    expect(imagemPropria('banners/natal-x1.jpg')).toBe(true);
-    expect(imagemPropria('imagens/DEC-05.jpg')).toBe(false);
-  });
-
   it('avisa o que falta no banner', () => {
-    expect(errosDoBanner({ destino: '' }, { computador: false, celular: false })).toEqual({ computador: 'Envie a imagem do computador.', celular: 'Envie a imagem do celular.', destino: 'Escolha para onde o banner leva.' });
-    expect(errosDoBanner({ destino: '#produtos' }, { computador: true, celular: false })).toEqual({ celular: 'Envie a imagem do celular.' });
-    expect(errosDoBanner({ destino: '#produtos' }, { computador: true, celular: true })).toEqual({});
+    const vazio = bannerVazio('x');
+    expect(Object.keys(errosDoBanner({ ...vazio, botao: '' })).sort()).toEqual(['botao', 'destino', 'fotos', 'titulo']);
+    expect(errosDoBanner(banner('a'))).toEqual({});
+    expect(errosDoBanner(banner('a', { modelo: 'dupla' })).fotos).toBe('Escolha a segunda foto.');
+    expect(errosDoBanner(banner('a', { modelo: 'dupla', fotos: [] })).fotos).toBe('Escolha as duas fotos.');
+    expect(errosDoBanner(banner('a', { fundo: 'verde' })).fundo).toBeTruthy();
   });
 
-  it('cada tela tem o próprio arquivo, com nome novo a cada envio', () => {
-    expect(caminhoDaArte('natal', 'computador', 'abc')).toBe('banners/natal-pc-abc.jpg');
-    expect(caminhoDaArte('natal', 'celular', 'abc')).toBe('banners/natal-cel-abc.jpg');
+  it('guarda só as fotos que o modelo usa e tira espaços', () => {
+    const b = limparBanner(banner('a', { modelo: 'cartao', fotos: ['A', 'B'], titulo: ' Oi ' }));
+    expect(b.fotos).toEqual(['A']);
+    expect(b.titulo).toBe('Oi');
   });
 
-  it('a altura do banner segue a de antes: 232 no celular de 375, 420 no computador', () => {
+  it('banner de arquivo antigo ou incompleto não quebra a tela', () => {
+    const b = completarBanner({ id: 'velho', imagem: 'banners/x.jpg' } as never);
+    expect(b.modelo).toBe('arco');
+    expect(b.fotos).toEqual([]);
+    expect(b.fundo).toBe('#17492f');
+  });
+
+  it('a altura do banner é a de antes: 232 no celular, 420 no computador', () => {
     expect(alturaDoBanner(375)).toBe(232);
     expect(alturaDoBanner(1440)).toBe(420);
-    expect(alturaDoBanner(1920)).toBe(420);
-    expect(alturaDoBanner(1024)).toBeCloseTo(346.8, 0);
-    expect(imagemDoBanner({ imagem: 'pc.jpg', imagemCelular: '' }, 'celular')).toBe('pc.jpg');
   });
 
-  it('monta o prompt com as medidas, a faixa segura e as observações', () => {
-    const texto = promptDoBanner('Dia das Mães. Título: Presente que dura.');
-    expect(texto).toContain('Dia das Mães. Título: Presente que dura.');
-    expect(texto).toContain('3840 x 840 pixels');
-    expect(texto).toContain('750 x 464 pixels');
-    expect(texto).toContain('2480 pixels de largura (680 pixels livres em cada lateral)');
-    expect(promptDoBanner('  ')).toContain('escreva aqui o tema');
+  it('descreve a mudança no histórico', () => {
+    expect(descreverBanner(null, banner('a'), 'Thai')).toBe('Criar banner para Para você (todas as peças) pelo painel (Thai)');
+    expect(descreverBanner(banner('a'), banner('a', { ativo: false }), 'Thai')).toBe('Pausar o banner de Para você (todas as peças) pelo painel (Thai)');
+    expect(descreverBanner(banner('a'), banner('a', { titulo: 'Outro' }), 'Thai')).toBe('Alterar o banner de Para você (todas as peças) pelo painel (Thai)');
   });
 
   it('confere a loja antes de salvar', () => {
@@ -171,5 +169,18 @@ describe('banners e loja no painel', () => {
     expect(erros.whatsapp).toBeTruthy();
     expect(erros.combos).toBe('Dois combos com a mesma quantidade.');
     expect(aplicarLoja(arquivo, LOJA_PADRAO).categorias).toBe(arquivo.categorias);
+  });
+});
+
+describe('demonstração antiga', () => {
+  it('troca banners salvos sem modelo pelos do arquivo e mantém o resto', async () => {
+    const { atualizarDemo } = await import('../lib/catalogo');
+    const original = { categorias: [], banners: [{ id: 'natal', modelo: 'arco' }] } as never;
+    const antigo = { categorias: [{ nome: 'X', produtos: [] }], banners: [{ id: 'natal', desktop: 'a.jpg' }] } as never;
+    const novo = atualizarDemo(antigo, original);
+    expect(novo.banners).toEqual([{ id: 'natal', modelo: 'arco' }]);
+    expect(novo.categorias).toHaveLength(1);
+    const atual = { categorias: [], banners: [{ id: 'fe', modelo: 'cartao' }] } as never;
+    expect(atualizarDemo(atual, original)).toBe(atual);
   });
 });

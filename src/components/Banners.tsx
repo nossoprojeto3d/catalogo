@@ -5,10 +5,10 @@ import { bannersVisiveis } from '../lib/loja';
 import { useAlgumPainelAberto, useUI } from '../store/ui';
 import { ALTURA_BANNER, ArteBanner } from './ArteBanner';
 
-import { imagemDemo } from '../demo';
+import { normalizar } from '../lib/catalogo';
+import { urlFoto } from '../lib/fotos';
 
 const INTERVALO_MS = 6000;
-const urlImagem = (caminho: string) => (import.meta.env.VITE_DEMO && imagemDemo(caminho)) || `${import.meta.env.BASE_URL}${caminho}`;
 
 // Carrossel simples: arrasta com o dedo (scroll-snap) e troca sozinho, parando
 // quando a pessoa interage, abre um painel ou pede menos movimento.
@@ -24,6 +24,15 @@ export function Banners() {
   const todos = useUI((s) => s.banners);
   const banners = useMemo(() => bannersVisiveis(todos, categorias), [todos, categorias]);
   const total = banners.length;
+  // Foto da peça pelo código (a mesma do catálogo); sem a peça, tenta imagens/<CÓDIGO>.jpg.
+  const foto = useCallback((codigo: string) => {
+    const chave = normalizar(codigo);
+    for (const c of categorias) {
+      const p = c.produtos.find((x) => normalizar(x.codigo) === chave);
+      if (p) return urlFoto(p);
+    }
+    return `${import.meta.env.BASE_URL}imagens/${codigo}.jpg`;
+  }, [categorias]);
 
   const ir = useCallback((i: number) => {
     const el = trilho.current;
@@ -55,7 +64,7 @@ export function Banners() {
       onMouseLeave={() => setPausado(false)}
     >
       <div ref={trilho} onScroll={(e) => setAtual(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="sem-barra flex snap-x snap-mandatory overflow-x-auto">
-        {banners.map((b, i) => <ArteBanner key={b.id} banner={b} url={urlImagem} prioridade={i === 0} />)}
+        {banners.map((b, i) => <ArteBanner key={b.id} banner={b} foto={foto} prioridade={i === 0} />)}
       </div>
       {total > 1 && (
         <>

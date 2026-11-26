@@ -184,6 +184,13 @@ export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {
   })));
 }
 
+// Demonstração salva antes dos banners por parâmetros (sem `modelo`): os banners voltam aos
+// do arquivo, senão somem ou aparecem errados. O resto do que foi salvo continua valendo.
+export function atualizarDemo(salvo: ArquivoCatalogo, original: ArquivoCatalogo): ArquivoCatalogo {
+  const antigos = (salvo.banners ?? []).some((b) => !(b as Partial<Banner>).modelo);
+  return antigos ? { ...salvo, banners: original.banners } : salvo;
+}
+
 // Uma tentativa extra antes de desistir: falha passageira de rede é
 // comum no celular e não deve levar à tela de manutenção.
 // A loja (WhatsApp, combos, avisos) passa a valer antes de as categorias chegarem na tela.
@@ -191,13 +198,10 @@ export async function carregarCatalogo(tentativas = 2): Promise<CatalogoCarregad
   try {
     // Demonstração local: o que foi salvo no painel de demonstração vale no lugar do arquivo.
     const demo = import.meta.env.VITE_DEMO ? localStorage.getItem('np3d_demo_catalogo') : null;
-    let arquivo: ArquivoCatalogo;
-    if (demo) arquivo = JSON.parse(demo);
-    else {
-      const resposta = await fetch(`${import.meta.env.BASE_URL}catalogo.json?v=${Date.now()}`, { cache: 'no-store' });
-      if (!resposta.ok) throw new Error(`Não foi possível ler o catálogo: ${resposta.status}.`);
-      arquivo = await resposta.json();
-    }
+    const resposta = await fetch(`${import.meta.env.BASE_URL}catalogo.json?v=${Date.now()}`, { cache: 'no-store' });
+    if (!resposta.ok) throw new Error(`Não foi possível ler o catálogo: ${resposta.status}.`);
+    let arquivo: ArquivoCatalogo = await resposta.json();
+    if (demo) arquivo = atualizarDemo(JSON.parse(demo), arquivo);
     definirLoja(arquivo.loja);
     if (typeof document !== 'undefined') aplicarMarca(arquivo.marca);
     return { categorias: categoriasDoArquivo(arquivo), banners: arquivo.banners ?? [] };

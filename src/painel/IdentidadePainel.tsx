@@ -193,7 +193,7 @@ export function IdentidadePainel({ arquivo, urlImagem, salvar, recarregar, avisa
   );
 }
 
-function CampoCor({ id, rotulo, ajuda, valor, erro, mudar }: { id: string; rotulo: string; ajuda: string; valor: string; erro?: string; mudar: (v: string) => void }) {
+export function CampoCor({ id, rotulo, ajuda, valor, erro, mudar }: { id: string; rotulo: string; ajuda: string; valor: string; erro?: string; mudar: (v: string) => void }) {
   return (
     <div>
       <label htmlFor={id} className={ROTULO}>{rotulo}</label>

@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Botao, Logo } from '../components/Botoes';
 import { normalizar } from '../lib/catalogo';
 import { definirLoja, nomeDoDestino, type Banner, type Loja } from '../lib/loja';
-import { aplicarBanner, aplicarLoja, caminhoDaArte, descreverBanner, imagemPropria, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
+import { aplicarBanner, aplicarLoja, descreverBanner, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
 import { FichaBanner, ListaBanners, type PedidoBanner } from './BannersPainel';
 import { LojaPainel } from './LojaPainel';
 import { IdentidadePainel, type PedidoMarca } from './IdentidadePainel';
@@ -225,29 +225,15 @@ export function Painel() {
   const bannerMudou = (original: Banner | null) => (atual: Dados) =>
     original && !mesmoBanner(atual.arquivo.banners?.find((b) => b.id === original.id), original) ? MSG_BANNER_MUDOU : null;
 
-  const salvarBanner = async ({ original, banner, artes }: PedidoBanner) => {
+  const salvarBanner = async ({ original, banner }: PedidoBanner) => {
     let salvo = false;
-    const imagens: { caminho: string; base64: string }[] = [];
     await comVersaoAtual(bannerMudou(original), async (atual) => {
-      const versao = Date.now().toString(36);
-      const final = { ...banner };
-      const apagarImagens: string[] = [];
-      imagens.length = 0;
-      for (const [tela, chave] of [['computador', 'imagem'], ['celular', 'imagemCelular']] as const) {
-        const base64 = artes[tela];
-        if (!base64) continue;
-        final[chave] = caminhoDaArte(banner.id, tela, versao);
-        imagens.push({ caminho: final[chave], base64 });
-        const antiga = original?.[chave] ?? '';
-        if (antiga && antiga !== final[chave] && imagemPropria(antiga)) apagarImagens.push(antiga);
-      }
-      const arquivo = aplicarBanner(atual.arquivo, final);
-      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: descreverBanner(original, final, nome), imagens, apagarImagens });
+      const arquivo = aplicarBanner(atual.arquivo, banner);
+      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: descreverBanner(original, banner, nome) });
       salvo = true;
       return { ...atual, arquivo, shaCommit };
     });
     if (!salvo) return;
-    if (imagens.length) setFotosRecentes((m) => { const novo = new Map(m); for (const i of imagens) novo.set(`banner:${i.caminho}`, `data:image/jpeg;base64,${i.base64}`); return novo; });
     toast.success(`Banner salvo. ${AVISO_PUBLICACAO}`);
     fecharFicha();
   };
@@ -260,7 +246,6 @@ export function Painel() {
         shaBase: atual.shaCommit,
         arquivo,
         mensagem: `Apagar o banner de ${nomeDoDestino(original.destino) || 'sem destino'} pelo painel (${nome})`,
-        apagarImagens: [original.imagem, original.imagemCelular].filter((c) => c && imagemPropria(c)),
       });
       apagado = true;
       return { ...atual, arquivo, shaCommit };
@@ -356,7 +341,7 @@ export function Painel() {
             </div>
           </nav>
           {aba === 'pecas' && <Lista nome={nome} arquivo={dados.arquivo} urlFoto={urlFoto} abrir={abrir} atualizar={() => void carregar()} atualizando={atualizando} filtros={filtros} mudarFiltros={setFiltros} />}
-          {aba === 'banners' && <ListaBanners arquivo={dados.arquivo} urlImagem={urlImagem} abrir={abrirBanner} mover={mudarOrdem} />}
+          {aba === 'banners' && <ListaBanners arquivo={dados.arquivo} foto={urlFoto} abrir={abrirBanner} mover={mudarOrdem} />}
           {aba === 'identidade' && <IdentidadePainel key={dados.shaCommit} arquivo={dados.arquivo} urlImagem={urlImagem} salvar={salvarMarca} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
           {aba === 'loja' && <LojaPainel key={dados.shaCommit} arquivo={dados.arquivo} salvar={salvarLoja} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
         </>
@@ -365,7 +350,7 @@ export function Painel() {
           key={tela.id ?? 'novo'}
           inicial={bannerEmEdicao}
           arquivo={dados.arquivo}
-          urlImagem={urlImagem}
+          foto={urlFoto}
           salvar={salvarBanner}
           apagar={apagarBanner}
           voltar={() => { if (!alterado.current || confirm('Sair sem salvar as alterações?')) fecharFicha(); }}

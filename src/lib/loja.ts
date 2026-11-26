@@ -1,37 +1,53 @@
 // Banners e configurações da loja: ficam em public/catalogo.json (chaves `banners` e `loja`)
 // e são editados pelo painel. Sem rede e sem tela: dá para testar sozinho.
 
-// Banner do início: duas imagens prontas (computador e celular, com o texto dentro), que levam para uma página.
+// Banner do início, montado por código (como os banners de antes): modelo, textos, cor de fundo
+// e fotos de peças do catálogo. Editado no painel, aba Banners.
+export type ModeloBanner = 'arco' | 'cartao' | 'dupla';
 export type Banner = {
   id: string;
   ativo: boolean;
+  // arco: foto num arco (Natal); cartao: foto inclinada com círculo atrás (Fé); dupla: duas fotos (Criançada).
+  modelo: ModeloBanner;
+  titulo: string;
+  // Frase de apoio: só aparece no computador.
+  texto: string;
+  botao: string;
   // '#produtos', '#brindes' ou '#categoria/<nome>'.
   destino: string;
-  // Caminhos dentro do site: 'banners/<id>-pc-<versão>.jpg' e 'banners/<id>-cel-<versão>.jpg'.
-  imagem: string;
-  imagemCelular: string;
-  // O que a pessoa pediu para a IA (guardado para o prompt da próxima vez).
-  observacoes?: string;
+  // Cor de fundo (#rrggbb). A cor dos textos e do botão sai dela.
+  fundo: string;
+  // Códigos das peças cujas fotos aparecem (1 no arco e no cartão, 2 na dupla).
+  fotos: string[];
+  // Enfeites: varal de bolinhas de Natal no topo e estrelas.
+  varal: boolean;
+  estrelas: boolean;
 };
 
-// Medidas das imagens (o dobro do tamanho na tela, para ficar nítido). As mesmas do banner de antes:
-// - computador: 1920×420 na tela; telas mais estreitas cortam as laterais, mas a faixa central de
-//   1240 px (2480 na imagem) aparece sempre (abaixo de 1240 px de largura o banner fica mais baixo);
-// - celular (abaixo de 768 px): 375×232, aparece inteira e cresce junto com a largura.
-export type TelaBanner = 'computador' | 'celular';
-export const BANNER = {
-  computador: { largura: 3840, altura: 840, faixaSegura: 2480 },
-  celular: { largura: 750, altura: 464 },
-  quebra: 768,
-};
+export const FOTOS_DO_MODELO: Record<ModeloBanner, number> = { arco: 1, cartao: 1, dupla: 2 };
 
-// Altura do banner numa tela de `largura` px (a mesma conta da classe ALTURA_BANNER).
-export const alturaDoBanner = (largura: number) =>
-  largura < BANNER.quebra ? (largura * 232) / 375 : Math.min(420, (largura * 420) / 1240);
+// Altura do banner numa tela de `largura` px (a mesma das classes do banner: 232 no celular, 420 a partir de 768).
+export const alturaDoBanner = (largura: number) => (largura < 768 ? 232 : 420);
 
-// Imagem que aparece em cada tela; sem a do celular, vale a do computador (e vice-versa).
-export const imagemDoBanner = (b: Pick<Banner, 'imagem' | 'imagemCelular'>, tela: TelaBanner) =>
-  (tela === 'celular' ? b.imagemCelular || b.imagem : b.imagem || b.imagemCelular) ?? '';
+const MODELOS: ModeloBanner[] = ['arco', 'cartao', 'dupla'];
+
+// Arquivo antigo ou campo faltando: cada campo cai num valor que não quebra a tela.
+export function completarBanner(b: Partial<Banner> & { id: string }): Banner {
+  const texto = (v: unknown) => (typeof v === 'string' ? v : '');
+  return {
+    id: b.id,
+    ativo: b.ativo !== false,
+    modelo: MODELOS.includes(b.modelo as ModeloBanner) ? (b.modelo as ModeloBanner) : 'arco',
+    titulo: texto(b.titulo),
+    texto: texto(b.texto),
+    botao: texto(b.botao),
+    destino: texto(b.destino),
+    fundo: /^#[0-9a-f]{6}$/i.test(b.fundo ?? '') ? b.fundo!.toLowerCase() : '#17492f',
+    fotos: Array.isArray(b.fotos) ? b.fotos.filter((f) => typeof f === 'string' && f) : [],
+    varal: b.varal === true,
+    estrelas: b.estrelas === true,
+  };
+}
 
 // Aviso de promoção no topo de uma categoria (o antigo Kit de Natal). É só aviso: o desconto é dado no WhatsApp.
 export type Aviso = {
@@ -148,7 +164,7 @@ export function destinoDisponivel(destino: string, categorias: CategoriaComPecas
 
 // No ar: ligado, com imagem e com destino que tem peças (categoria vazia não aparece no site).
 export function bannersVisiveis(banners: Banner[] | undefined, categorias: CategoriaComPecas[]): Banner[] {
-  return (banners ?? []).filter((b) => b.ativo && (b.imagem || b.imagemCelular) && destinoDisponivel(b.destino, categorias));
+  return (banners ?? []).map(completarBanner).filter((b) => b.ativo && b.titulo && b.fotos.length >= FOTOS_DO_MODELO[b.modelo] && destinoDisponivel(b.destino, categorias));
 }
 
 export function nomeDoDestino(destino: string): string {

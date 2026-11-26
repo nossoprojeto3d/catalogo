@@ -1,21 +1,22 @@
-import { ArrowDown, ArrowLeft, ArrowUp, Copy, DownloadSimple, Info, Plus, Trash, UploadSimple } from '@phosphor-icons/react';
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, MagnifyingGlass, Plus, Trash, X } from '@phosphor-icons/react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { Botao } from '../components/Botoes';
 import { ArteBanner } from '../components/ArteBanner';
-import type { ArquivoCatalogo } from '../lib/catalogo';
-import { alturaDoBanner, BANNER, destinoDisponivel, ehCategoriaDeBrindes, nomeDoDestino, novoId, type Banner, type TelaBanner } from '../lib/loja';
-import { CAMPO, ROTULO } from './Acesso';
-import { bannerVazio, errosDoBanner, promptDoBanner, type ErrosDoBanner } from './banners';
-import { Aviso, Bloco, campo, Interruptor, type FotoNova } from './Ficha';
-import { carregarImagem, prepararBanner } from './foto';
+import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
+import { alturaDoBanner, completarBanner, destinoDisponivel, ehCategoriaDeBrindes, FOTOS_DO_MODELO, nomeDoDestino, novoId, type Banner, type ModeloBanner } from '../lib/loja';
+import { ROTULO } from './Acesso';
+import { bannerSemErros, bannerVazio, errosDoBanner, limparBanner, type ErrosDoBanner } from './banners';
+import { Aviso, campo, Interruptor } from './Ficha';
 import { ErroPainel } from './github';
+import { CampoCor } from './IdentidadePainel';
+
+type Tela = 'computador' | 'celular';
 
 // Banner em escala, do jeito que aparece numa tela da largura pedida (375 celular, 1440 computador).
-function Previa({ banner, url, novas, tela }: { banner: Banner; url: (caminho: string) => string | null; novas: Partial<Record<TelaBanner, string>>; tela: TelaBanner }) {
-  const largura = tela === 'celular' ? 375 : 1440;
+function Previa({ banner, foto, largura, arredondar = true }: { banner: Banner; foto: (codigo: string) => string | null; largura: number; arredondar?: boolean }) {
   const caixa = useRef<HTMLDivElement>(null);
-  const [escala, setEscala] = useState(1);
+  const [escala, setEscala] = useState(0);
   const altura = alturaDoBanner(largura);
   useLayoutEffect(() => {
     const el = caixa.current;
@@ -28,9 +29,9 @@ function Previa({ banner, url, novas, tela }: { banner: Banner; url: (caminho: s
   }, [largura]);
   return (
     <div ref={caixa} className="w-full">
-      <div className="relative overflow-hidden rounded-xl ring-1 ring-linha" style={{ height: altura * escala, width: largura * escala }}>
+      <div className={`relative overflow-hidden ${arredondar ? 'rounded-xl ring-1 ring-linha' : ''}`} style={{ height: altura * escala, width: largura * escala }}>
         <div className="@container absolute left-0 top-0 origin-top-left" style={{ width: largura, transform: `scale(${escala})` }}>
-          <ArteBanner banner={banner} url={url} novas={novas} tela={tela} link={false} />
+          <ArteBanner banner={banner} foto={foto} link={false} />
         </div>
       </div>
     </div>
@@ -48,15 +49,15 @@ function Etiqueta({ tom, children }: { tom: keyof typeof TONS; children: ReactNo
 
 type PropsLista = {
   arquivo: ArquivoCatalogo;
-  urlImagem: (caminho: string) => string | null;
+  foto: (codigo: string) => string | null;
   abrir: (id: string | null) => void;
   mover: (id: string, direcao: -1 | 1) => Promise<void>;
 };
 
-export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
-  const banners = arquivo.banners ?? [];
+export function ListaBanners({ arquivo, foto, abrir, mover }: PropsLista) {
+  const banners = (arquivo.banners ?? []).map(completarBanner);
   const [movendo, setMovendo] = useState(false);
-  const noAr = banners.filter((b) => b.ativo && (b.imagem || b.imagemCelular) && destinoDisponivel(b.destino, arquivo.categorias)).length;
+  const noAr = banners.filter((b) => b.ativo && destinoDisponivel(b.destino, arquivo.categorias)).length;
 
   const trocar = async (id: string, direcao: -1 | 1) => {
     setMovendo(true);
@@ -90,15 +91,15 @@ export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
             return (
               <li key={b.id} className="flex items-center gap-2 rounded-2xl bg-superficie p-2 ring-1 ring-linha">
                 <button type="button" onClick={() => abrir(b.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
-                  <span className="@container block w-[120px] shrink-0 overflow-hidden rounded-xl md:w-[168px]">
-                    <ArteBanner banner={b} url={urlImagem} tela="computador" link={false} />
+                  <span className="block w-[120px] shrink-0 overflow-hidden rounded-xl md:w-[200px]">
+                    <Previa banner={b} foto={foto} largura={1440} arredondar={false} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[15px] font-medium">Leva para {nomeDoDestino(b.destino) || '...'}</span>
+                    <span className="block truncate text-[15px] font-semibold">{b.titulo || 'Sem título'}</span>
+                    <span className="block truncate text-[13px] text-suave">Leva para {nomeDoDestino(b.destino) || '...'}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1">
                       {b.ativo ? <Etiqueta tom="noAr">No ar</Etiqueta> : <Etiqueta tom="pausado">Pausado</Etiqueta>}
                       {b.ativo && semPecas && <Etiqueta tom="alerta">Categoria vazia</Etiqueta>}
-                      {(!b.imagem || !b.imagemCelular) && <Etiqueta tom="alerta">{!b.imagem && !b.imagemCelular ? 'Sem imagem' : !b.imagem ? 'Falta a do computador' : 'Falta a do celular'}</Etiqueta>}
                     </span>
                   </span>
                 </button>
@@ -115,12 +116,12 @@ export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
   );
 }
 
-export type PedidoBanner = { original: Banner | null; banner: Banner; artes: Partial<Record<TelaBanner, string>> };
+export type PedidoBanner = { original: Banner | null; banner: Banner };
 
 type PropsFicha = {
   inicial: Banner | null;
   arquivo: ArquivoCatalogo;
-  urlImagem: (caminho: string) => string | null;
+  foto: (codigo: string) => string | null;
   salvar: (pedido: PedidoBanner) => Promise<void>;
   apagar: (original: Banner) => Promise<void>;
   voltar: () => void;
@@ -128,32 +129,35 @@ type PropsFicha = {
   avisarAlterado: (alterado: boolean) => void;
 };
 
-const NOMES: Record<TelaBanner, string> = { computador: 'Computador', celular: 'Celular' };
-const TELAS: TelaBanner[] = ['computador', 'celular'];
+const MODELOS: { valor: ModeloBanner; nome: string }[] = [
+  { valor: 'arco', nome: 'Arco' },
+  { valor: 'cartao', nome: 'Cartão' },
+  { valor: 'dupla', nome: 'Dupla' },
+];
 
-export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, voltar, recarregar, avisarAlterado }: PropsFicha) {
-  const [b, setB] = useState<Banner>(() => ({ ...bannerVazio(novoId('banner')), ...inicial }));
-  const [artes, setArtes] = useState<Partial<Record<TelaBanner, FotoNova>>>({});
+// Fundos dos banners de antes, para escolher com um toque.
+const FUNDOS = [
+  { cor: '#17492f', nome: 'Verde escuro' },
+  { cor: '#eef0e7', nome: 'Cinza claro' },
+  { cor: '#c6f432', nome: 'Limão' },
+];
+
+export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, recarregar, avisarAlterado }: PropsFicha) {
+  const [b, setB] = useState<Banner>(() => (inicial ? completarBanner(inicial) : bannerVazio(novoId('banner'))));
   const [erros, setErros] = useState<string[]>([]);
   const [conflito, setConflito] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [baixando, setBaixando] = useState<TelaBanner | null>(null);
   const [tentou, setTentou] = useState(false);
-  const [promptManual, setPromptManual] = useState(false);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
-  const [tela, setTela] = useState<TelaBanner>(() => (matchMedia('(min-width: 768px)').matches ? 'computador' : 'celular'));
-  const urlsAbertas = useRef<string[]>([]);
-  useEffect(() => () => urlsAbertas.current.forEach((u) => URL.revokeObjectURL(u)), []);
+  const [escolhendo, setEscolhendo] = useState<number | null>(null);
+  const [tela, setTela] = useState<Tela>(() => (matchMedia('(min-width: 768px)').matches ? 'computador' : 'celular'));
 
   const mudar = <K extends keyof Banner>(chave: K, valor: Banner[K]) => setB((atual) => ({ ...atual, [chave]: valor }));
-  const limpo = (x: Banner): Banner => ({ ...bannerVazio(x.id), ...x, observacoes: x.observacoes?.trim() ?? '' });
-  const alterado = !!artes.computador || !!artes.celular || JSON.stringify(limpo(b)) !== JSON.stringify(limpo(inicial ?? bannerVazio(b.id)));
+  const original = inicial ? completarBanner(inicial) : bannerVazio(b.id);
+  const alterado = JSON.stringify(limparBanner(b)) !== JSON.stringify(limparBanner(original));
   useEffect(() => avisarAlterado(alterado), [alterado, avisarAlterado]);
-
-  const tem = { computador: !!artes.computador || !!b.imagem, celular: !!artes.celular || !!b.imagemCelular };
-  const ec: ErrosDoBanner = tentou ? errosDoBanner(b, tem) : {};
-  const novas = { computador: artes.computador?.url, celular: artes.celular?.url };
-  const prompt = promptDoBanner(b.observacoes ?? '');
+  const ec: ErrosDoBanner = tentou ? errosDoBanner(b) : {};
+  const quantasFotos = FOTOS_DO_MODELO[b.modelo];
 
   // Destinos: todas as peças, brindes e cada categoria comum (vazia avisa que o banner não aparece).
   const destinos = useMemo(() => [
@@ -162,55 +166,11 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     ...arquivo.categorias.filter((c) => !ehCategoriaDeBrindes(c.nome)).map((c) => ({ valor: `#categoria/${encodeURIComponent(c.nome)}`, nome: c.produtos.length ? c.nome : `${c.nome} (vazia)` })),
   ], [arquivo]);
 
-  const escolherArte = (qual: TelaBanner) => async (e: ChangeEvent<HTMLInputElement>) => {
-    const arquivoImagem = e.target.files?.[0];
-    e.target.value = '';
-    if (!arquivoImagem) return;
-    const url = URL.createObjectURL(arquivoImagem);
-    try {
-      const img = await carregarImagem(url);
-      urlsAbertas.current.push(url);
-      setArtes((a) => ({ ...a, [qual]: { url, img, x: 50, y: 50 } }));
-      setTela(qual);
-      setErros([]);
-    } catch (falha) {
-      URL.revokeObjectURL(url);
-      setErros([(falha as Error).message]);
-    }
-  };
-
-  // Entrega o arquivo que está no site, como está.
-  const baixar = async (qual: TelaBanner) => {
-    const caminho = inicial ? (qual === 'celular' ? inicial.imagemCelular : inicial.imagem) : '';
-    const url = caminho ? urlImagem(caminho) : null;
-    if (!url || !inicial) return;
-    setBaixando(qual);
-    try {
-      const resposta = await fetch(url);
-      if (!resposta.ok) throw new Error(String(resposta.status));
-      const endereco = URL.createObjectURL(await resposta.blob());
-      const link = document.createElement('a');
-      link.href = endereco;
-      link.download = `banner-${(nomeDoDestino(inicial.destino) || inicial.id).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${qual}.jpg`;
-      document.body.append(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(endereco), 30_000);
-    } catch {
-      toast.error('Não foi possível baixar. Se o banner acabou de ser salvo, espere 1 a 2 minutos e tente de novo.');
-    } finally {
-      setBaixando(null);
-    }
-  };
-
-  const copiarPrompt = async () => {
-    try {
-      await navigator.clipboard.writeText(prompt);
-      setPromptManual(false);
-      toast.success('Prompt copiado. Cole na IA e, se quiser, anexe a foto de uma peça.');
-    } catch {
-      setPromptManual(true);
-    }
+  const escolherFoto = (i: number, codigo: string) => {
+    const fotos = [...b.fotos];
+    fotos[i] = codigo;
+    mudar('fotos', fotos);
+    setEscolhendo(null);
   };
 
   const tratarFalha = (falha: unknown) => {
@@ -222,22 +182,17 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     setTentou(true);
     setErros([]);
     setConflito(false);
-    const problemas = errosDoBanner(b, tem);
-    const alvo = problemas.computador ? 'banner-computador' : problemas.celular ? 'banner-celular' : problemas.destino ? 'banner-destino' : null;
-    if (alvo) {
-      const el = document.getElementById(alvo);
+    const problemas = errosDoBanner(b);
+    if (!bannerSemErros(problemas)) {
+      const alvo = (['titulo', 'botao', 'fotos', 'fundo', 'destino'] as const).find((k) => problemas[k]);
+      const el = document.getElementById(`banner-${alvo}`);
       el?.focus({ preventScroll: true });
       el?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       return;
     }
     setOcupado(true);
     try {
-      const prontas: PedidoBanner['artes'] = {};
-      for (const qual of TELAS) {
-        const arte = artes[qual];
-        if (arte) prontas[qual] = await prepararBanner(arte.img, arte.x, arte.y, qual);
-      }
-      await salvar({ original: inicial, banner: limpo(b), artes: prontas });
+      await salvar({ original: inicial, banner: limparBanner(b) });
     } catch (falha) {
       tratarFalha(falha);
       setOcupado(false);
@@ -256,44 +211,23 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     }
   };
 
-  const botaoContorno = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-superficie px-4 text-[15px] font-semibold ring-1 ring-texto/20 disabled:opacity-50';
-
-  // Um campo de envio por tela, com o aviso de imagem pequena ou de outra proporção.
-  const campoImagem = (qual: TelaBanner) => {
-    const medida = BANNER[qual];
-    const arte = artes[qual];
-    const erro = ec[qual];
-    const atual = qual === 'celular' ? b.imagemCelular : b.imagem;
-    const proporcao = arte ? arte.img.naturalWidth / arte.img.naturalHeight : 0;
-    const outraProporcao = !!arte && Math.abs(proporcao - medida.largura / medida.altura) > 0.02;
-    const pequena = !!arte && arte.img.naturalWidth < medida.largura * 0.6;
-    return (
-      <div key={qual}>
-        <p className={ROTULO}>{NOMES[qual]}</p>
-        <label id={`banner-${qual}`} tabIndex={-1} className={`mt-1.5 flex min-h-[80px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-3 text-center ${erro ? 'border-red-600 bg-red-50' : 'border-linha bg-superficie-2/50'}`}>
-          <span className="inline-flex items-center gap-2 text-[16px] font-semibold"><UploadSimple size={20} /> {arte || atual ? 'Trocar imagem' : 'Enviar imagem'}</span>
-          <span className="text-[13px] text-suave">{medida.largura} × {medida.altura} px</span>
-          <input type="file" accept="image/*" className="sr-only" onChange={escolherArte(qual)} />
-        </label>
-        <Aviso texto={erro} />
-        {pequena && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Imagem pequena ({arte!.img.naturalWidth} px de largura): pode ficar borrada.</p>}
-        {outraProporcao && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Medida diferente: vai ser cortada no meio para {medida.largura} × {medida.altura}. Confira na prévia.</p>}
-        {atual && !arte && (
-          <button type="button" onClick={() => baixar(qual)} disabled={baixando === qual} className={`${botaoContorno} mt-2 w-full`}>
-            <DownloadSimple size={20} /> {baixando === qual ? 'Baixando...' : 'Baixar atual'}
-          </button>
-        )}
-      </div>
-    );
-  };
+  const texto = (id: 'titulo' | 'texto' | 'botao', rotulo: string, ajuda?: string) => (
+    <div>
+      <label className={ROTULO}>{rotulo}
+        {ajuda && <span className="ml-1.5 text-[13px] font-normal text-suave">{ajuda}</span>}
+        <input id={`banner-${id}`} className={`${campo(ec[id as keyof ErrosDoBanner])} mt-1.5 font-normal`} value={b[id]} maxLength={id === 'texto' ? 80 : 40} onChange={(e) => mudar(id, e.target.value)} aria-invalid={!!ec[id as keyof ErrosDoBanner]} />
+      </label>
+      <Aviso texto={ec[id as keyof ErrosDoBanner]} />
+    </div>
+  );
 
   return (
-    <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-2 md:px-6">
+    <main className="mx-auto w-full max-w-6xl px-4 pb-28 pt-2 md:px-6">
       <button type="button" onClick={voltar} className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-full pl-2 pr-4 text-[16px] font-medium">
         <ArrowLeft size={22} /> Voltar
       </button>
       <div className="mt-1 flex items-center justify-between gap-3">
-        <h1 className="titulo min-w-0 text-[26px] md:text-[30px]">{inicial ? `Banner de ${nomeDoDestino(inicial.destino) || '...'}` : 'Novo banner'}</h1>
+        <h1 className="titulo min-w-0 text-[26px] md:text-[30px]">{inicial ? 'Editar banner' : 'Novo banner'}</h1>
         {inicial && (
           <button type="button" onClick={tocarApagar} disabled={ocupado} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-red-700 disabled:opacity-50">
             <Trash size={18} /> {confirmarApagar ? 'Toque de novo' : 'Apagar'}
@@ -301,65 +235,140 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
         )}
       </div>
 
-      {/* Prévia grande no topo, uma tela por vez */}
-      <section className="mt-4 rounded-2xl bg-superficie p-4 ring-1 ring-linha">
-        <div role="tablist" aria-label="Prévia" className="mb-4 inline-flex rounded-full bg-superficie-2 p-1">
-          {TELAS.map((t) => (
-            <button key={t} type="button" role="tab" aria-selected={tela === t} onClick={() => setTela(t)} className={`min-h-10 rounded-full px-4 text-[15px] font-semibold ${tela === t ? 'bg-superficie shadow-sm ring-1 ring-linha' : 'text-suave'}`}>
-              {NOMES[t]}
-            </button>
-          ))}
-        </div>
-        {tela === 'computador'
-          ? <Previa banner={b} url={urlImagem} novas={novas} tela="computador" />
-          : <div className="mx-auto max-w-[375px]"><Previa banner={b} url={urlImagem} novas={novas} tela="celular" /></div>}
-      </section>
-
-      <div className="mt-3 grid gap-3 md:mt-4 md:grid-cols-2 md:gap-4">
-        <Bloco titulo="Imagens">
-          <div className="space-y-4">{TELAS.map(campoImagem)}</div>
-          <div className="mt-4 flex gap-2.5 rounded-xl bg-superficie-2 p-3 text-[13px] leading-snug">
-            <Info size={18} className="mt-px shrink-0" />
-            <p>
-              No computador, telas menores cortam as laterais: deixe textos e produtos na faixa central ({BANNER.computador.faixaSegura} px de largura).
-              No celular a imagem aparece inteira; use letras grandes.
-            </p>
+      <div className="mt-4 grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)] lg:items-start lg:gap-4">
+        {/* Prévia: no celular fica em cima; no computador, fixa à direita */}
+        <section className="min-w-0 rounded-2xl bg-superficie p-4 ring-1 ring-linha lg:sticky lg:top-3 lg:order-2">
+          <div role="tablist" aria-label="Prévia" className="mb-4 inline-flex rounded-full bg-superficie-2 p-1">
+            {(['computador', 'celular'] as const).map((t) => (
+              <button key={t} type="button" role="tab" aria-selected={tela === t} onClick={() => setTela(t)} className={`min-h-10 rounded-full px-4 text-[15px] font-semibold ${tela === t ? 'bg-superficie shadow-sm ring-1 ring-linha' : 'text-suave'}`}>
+                {t === 'computador' ? 'Computador' : 'Celular'}
+              </button>
+            ))}
           </div>
-        </Bloco>
+          {tela === 'computador'
+            ? <Previa banner={b} foto={foto} largura={1440} />
+            : <div className="mx-auto max-w-[375px]"><Previa banner={b} foto={foto} largura={375} /></div>}
+        </section>
 
-        <Bloco titulo="Ao tocar no banner">
-          <label className={ROTULO}>Leva para
-            <select id="banner-destino" className={`${campo(ec.destino)} mt-1.5 block font-normal`} value={b.destino} onChange={(e) => mudar('destino', e.target.value)} aria-invalid={!!ec.destino}>
-              <option value="" disabled hidden>Escolha onde o banner leva</option>
-              {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
-            </select>
-          </label>
-          <Aviso texto={ec.destino} />
-          {b.destino && !destinoDisponivel(b.destino, arquivo.categorias) && <p className="mt-1.5 text-[13px] text-suave">Sem peças lá agora: o banner fica escondido até a categoria ter peças.</p>}
-          <div className="mt-5 border-t border-linha pt-4">
+        <div className="min-w-0 divide-y divide-linha rounded-2xl bg-superficie px-4 ring-1 ring-linha lg:order-1">
+          <div className="py-5">
+            <p className={ROTULO}>Modelo</p>
+            <div role="radiogroup" aria-label="Modelo" className="mt-1.5 grid grid-cols-3 gap-2">
+              {MODELOS.map((m) => (
+                <button key={m.valor} type="button" role="radio" aria-checked={b.modelo === m.valor} onClick={() => mudar('modelo', m.valor)} className={`flex min-h-[72px] flex-col items-center justify-center gap-1.5 rounded-xl px-2 text-[14px] font-semibold ring-1 ${b.modelo === m.valor ? 'bg-acento/15 ring-2 ring-acento-escuro' : 'ring-linha'}`}>
+                  <DesenhoModelo modelo={m.valor} />
+                  {m.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-4 py-5">
+            {texto('titulo', 'Título')}
+            {texto('texto', 'Frase', 'só no computador')}
+            {texto('botao', 'Nome do botão')}
+          </div>
+
+          <div className="py-5">
+            <p id="banner-fotos" tabIndex={-1} className={ROTULO}>{quantasFotos === 1 ? 'Foto' : 'Fotos'}</p>
+            <div className={`mt-1.5 grid gap-2 ${quantasFotos === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+              {Array.from({ length: quantasFotos }, (_, i) => {
+                const codigo = b.fotos[i];
+                const url = codigo ? foto(codigo) : null;
+                return (
+                  <button key={i} type="button" onClick={() => setEscolhendo(escolhendo === i ? null : i)} aria-expanded={escolhendo === i} className={`flex min-h-16 items-center gap-3 rounded-xl p-2 text-left ring-1 ${escolhendo === i ? 'ring-2 ring-acento-escuro' : ec.fotos && !codigo ? 'ring-red-600' : 'ring-linha'}`}>
+                    <span className="size-12 shrink-0 overflow-hidden rounded-lg bg-superficie-2">{url && <img src={url} alt="" className="size-full object-cover" />}</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[15px] font-semibold">{codigo || 'Escolher peça'}</span>
+                      <span className="block text-[13px] text-suave">{codigo ? 'Trocar' : 'Toque para escolher'}</span>
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <Aviso texto={ec.fotos} />
+            {escolhendo !== null && <EscolherPeca arquivo={arquivo} foto={foto} escolhida={b.fotos[escolhendo]} escolher={(c) => escolherFoto(escolhendo, c)} fechar={() => setEscolhendo(null)} />}
+          </div>
+
+          <div className="py-5">
+            <CampoCor id="banner-fundo" rotulo="Cor de fundo" ajuda="O texto e o botão mudam de cor sozinhos." valor={b.fundo} erro={ec.fundo} mudar={(v) => mudar('fundo', v)} />
+            <div className="mt-2 flex flex-wrap gap-2">
+              {FUNDOS.map((f) => (
+                <button key={f.cor} type="button" onClick={() => mudar('fundo', f.cor)} className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-[14px] font-medium ring-1 ${b.fundo === f.cor ? 'ring-2 ring-acento-escuro' : 'ring-linha'}`}>
+                  <span className="size-5 rounded-full ring-1 ring-black/10" style={{ background: f.cor }} /> {f.nome}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1 py-4">
+            <Interruptor rotulo="Varal de Natal" ligado={b.varal} mudar={(v) => mudar('varal', v)} />
+            <Interruptor rotulo="Estrelas" ligado={b.estrelas} mudar={(v) => mudar('estrelas', v)} />
+          </div>
+
+          <div className="py-5">
+            <label className={ROTULO}>Leva para
+              <select id="banner-destino" className={`${campo(ec.destino)} mt-1.5 block font-normal`} value={b.destino} onChange={(e) => mudar('destino', e.target.value)} aria-invalid={!!ec.destino}>
+                <option value="" disabled hidden>Escolha onde o banner leva</option>
+                {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
+              </select>
+            </label>
+            <Aviso texto={ec.destino} />
+            {b.destino && !destinoDisponivel(b.destino, arquivo.categorias) && <p className="mt-1.5 text-[13px] text-suave">Sem peças lá agora: o banner fica escondido até a categoria ter peças.</p>}
+          </div>
+
+          <div className="py-4">
             <Interruptor rotulo="No ar" ajuda="Desligado, o banner sai do site e fica guardado aqui." ligado={b.ativo} mudar={(v) => mudar('ativo', v)} />
           </div>
-        </Bloco>
-      </div>
-
-      <div className="mt-3 md:mt-4">
-        <Bloco titulo="Criar com IA">
-          <div className="flex flex-col gap-2 md:flex-row md:items-end md:gap-3">
-            <label className={`${ROTULO} min-w-0 flex-1`}>Observações para a IA
-              <textarea className={`${CAMPO} mt-1.5 h-24 py-3 font-normal`} value={b.observacoes ?? ''} onChange={(e) => mudar('observacoes', e.target.value)} placeholder="Ex.: Dia das Mães. Título: Presente que dura. Botão: Ver presentes. Mostrar o vaso da foto em tons de rosa." />
-            </label>
-            <button type="button" onClick={copiarPrompt} className={`${botaoContorno} w-full md:w-auto md:shrink-0 md:px-6`}><Copy size={20} /> Copiar prompt</button>
-          </div>
-          {promptManual && (
-            <label className={`${ROTULO} mt-3`}>Copie o texto abaixo
-              <textarea readOnly value={prompt} onFocus={(e) => e.currentTarget.select()} className={`${CAMPO} mt-1.5 h-40 py-3 text-[14px] font-normal`} />
-            </label>
-          )}
-        </Bloco>
+        </div>
       </div>
 
       <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} />
     </main>
+  );
+}
+
+// Desenho pequeno de cada modelo, para reconhecer sem ler.
+function DesenhoModelo({ modelo }: { modelo: ModeloBanner }) {
+  return (
+    <svg viewBox="0 0 48 24" aria-hidden className="h-6 w-12">
+      <rect x="0.5" y="0.5" width="47" height="23" rx="3" fill="none" stroke="currentColor" strokeOpacity=".3" />
+      <rect x="5" y="8" width="14" height="3" rx="1.5" fill="currentColor" />
+      <rect x="5" y="14" width="9" height="3" rx="1.5" fill="currentColor" fillOpacity=".5" />
+      {modelo === 'arco' && <path d="M27 24V14a7 7 0 0 1 14 0v10" fill="currentColor" fillOpacity=".35" />}
+      {modelo === 'cartao' && <><circle cx="40" cy="16" r="10" fill="currentColor" fillOpacity=".2" /><rect x="27" y="5" width="13" height="14" rx="2" transform="rotate(-6 33 12)" fill="currentColor" fillOpacity=".45" /></>}
+      {modelo === 'dupla' && <><rect x="25" y="5" width="9" height="14" rx="2" transform="rotate(-5 29 12)" fill="currentColor" fillOpacity=".45" /><rect x="36" y="5" width="9" height="14" rx="2" transform="rotate(5 40 12)" fill="currentColor" fillOpacity=".45" /></>}
+    </svg>
+  );
+}
+
+// Lista das peças com foto, com busca, para escolher a foto do banner.
+function EscolherPeca({ arquivo, foto, escolhida, escolher, fechar }: { arquivo: ArquivoCatalogo; foto: (codigo: string) => string | null; escolhida?: string; escolher: (codigo: string) => void; fechar: () => void }) {
+  const [busca, setBusca] = useState('');
+  const pecas = useMemo(() => arquivo.categorias.flatMap((c) => c.produtos.filter((p) => p.codigo && foto(p.codigo)).map((p) => ({ codigo: p.codigo, nome: p.nome, categoria: c.nome }))), [arquivo, foto]);
+  const termo = normalizar(busca);
+  const visiveis = termo ? pecas.filter((p) => normalizar(`${p.codigo} ${p.nome} ${p.categoria}`).includes(termo)) : pecas;
+  return (
+    <div className="mt-3 rounded-xl bg-superficie-2/60 p-3 ring-1 ring-linha">
+      <div className="flex items-center gap-2">
+        <span className="relative min-w-0 flex-1">
+          <MagnifyingGlass size={18} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-suave" />
+          <input autoFocus value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Buscar peça" aria-label="Buscar peça" className={`${campo(undefined)} pl-10 font-normal`} />
+        </span>
+        <button type="button" onClick={fechar} aria-label="Fechar" className="grid size-11 shrink-0 place-items-center rounded-full"><X size={18} /></button>
+      </div>
+      <ul className="mt-3 grid max-h-[340px] grid-cols-3 gap-2 overflow-y-auto sm:grid-cols-4">
+        {visiveis.map((p) => (
+          <li key={`${p.categoria}-${p.codigo}`}>
+            <button type="button" onClick={() => escolher(p.codigo)} className={`block w-full overflow-hidden rounded-lg bg-superficie text-left ring-1 ${escolhida === p.codigo ? 'ring-2 ring-acento-escuro' : 'ring-linha'}`}>
+              <img src={foto(p.codigo)!} alt="" loading="lazy" className="aspect-square w-full object-cover" />
+              <span className="block truncate px-1.5 py-1 text-[12px] font-medium">{p.nome}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {visiveis.length === 0 && <p className="mt-3 text-center text-[14px] text-suave">Nenhuma peça com foto encontrada.</p>}
+    </div>
   );
 }
 

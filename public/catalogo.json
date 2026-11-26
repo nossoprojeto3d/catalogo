@@ -1134,23 +1134,48 @@
     {
       "id": "natal",
       "ativo": true,
+      "modelo": "arco",
+      "titulo": "Um Natal com mais luz",
+      "texto": "Anjinhos iluminados para decorar e presentear.",
+      "botao": "Ver peças de Natal",
       "destino": "#categoria/Natal",
-      "imagem": "banners/natal-pc-mwx2h9d7.jpg",
-      "imagemCelular": "banners/natal-cel-mwx2h9d7.jpg"
+      "fundo": "#17492f",
+      "fotos": [
+        "DEC-05"
+      ],
+      "varal": true,
+      "estrelas": true
     },
     {
       "id": "fe",
       "ativo": true,
+      "modelo": "cartao",
+      "titulo": "Para o seu cantinho de fé",
+      "texto": "Peças religiosas para decorar e presentear.",
+      "botao": "Ver itens religiosos",
       "destino": "#categoria/Cantinho%20da%20F%C3%A9",
-      "imagem": "banners/fe-pc-mwx2h9d7.jpg",
-      "imagemCelular": "banners/fe-cel-mwx2h9d7.jpg"
+      "fundo": "#eef0e7",
+      "fotos": [
+        "MIN-01"
+      ],
+      "varal": false,
+      "estrelas": false
     },
     {
       "id": "criancada",
       "ativo": true,
+      "modelo": "dupla",
+      "titulo": "Para a criançada",
+      "texto": "Peças para brincar e soltar a imaginação.",
+      "botao": "Ver peças",
       "destino": "#categoria/Kids",
-      "imagem": "banners/criancada-pc-mwx2h9d7.jpg",
-      "imagemCelular": "banners/criancada-cel-mwx2h9d7.jpg"
+      "fundo": "#c6f432",
+      "fotos": [
+        "KID-07",
+        "SEN-04"
+      ],
+      "varal": false,
+      "estrelas": false
     }
   ],
   "loja": {

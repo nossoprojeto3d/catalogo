@@ -2,6 +2,7 @@
 // navegador em vez do GitHub, e o site lê essas gravações. Só existe com VITE_DEMO=1;
 // no build normal este arquivo nem entra.
 import fotos from 'virtual:fotos';
+import { atualizarDemo } from './lib/catalogo';
 
 const CHAVE_ARQUIVO = 'np3d_demo_catalogo';
 const CHAVE_IMAGENS = 'np3d_demo_imagens';
@@ -47,7 +48,9 @@ export function instalarGithubFalso() {
     if (caminho === '') return resposta({ permissions: { push: true } });
     if (caminho.startsWith('/git/ref/heads/')) return resposta({ object: { sha: `demo${versao}` } });
     if (caminho === '/contents/public/catalogo.json') {
-      const texto = arquivoDemo() ?? await (await real(`${import.meta.env.BASE_URL}catalogo.json`, { cache: 'no-store' })).text();
+      const original = await (await real(`${import.meta.env.BASE_URL}catalogo.json`, { cache: 'no-store' })).text();
+      const salvo = arquivoDemo();
+      const texto = salvo ? JSON.stringify(atualizarDemo(JSON.parse(salvo), JSON.parse(original)), null, 2) : original;
       return resposta({ content: b64(texto) });
     }
     if (caminho === '/contents/public/imagens') return resposta(fotos.filter((nome) => !nome.includes('/')).map((nome) => ({ name: nome })));

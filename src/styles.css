@@ -97,6 +97,16 @@
   .camadas { width: 200px; height: 200px; }
 }
 
+/* Dentro do banner (que é um @container) as listras seguem a largura do banner, não a da tela:
+   assim a prévia do painel fica igual ao site. */
+@container (max-width: 767px) {
+  .camadas { width: 112px; height: 112px; }
+  .camadas-curta { width: 72px; height: 72px; }
+}
+@container (min-width: 768px) {
+  .camadas { width: 200px; height: 200px; }
+}
+
 .sem-barra { scrollbar-width: none; }
 .sem-barra::-webkit-scrollbar { display: none; }
 

@@ -1,4 +1,3 @@
-import { BANNER, type TelaBanner } from '../lib/loja';
 // Prepara a foto no próprio aparelho, no padrão do catálogo: 1200×900, JPEG, leve.
 const LARGURA = 1200;
 const ALTURA = 900;
@@ -46,33 +45,6 @@ export async function prepararFoto(img: HTMLImageElement, posX: number, posY: nu
   let blob = await paraBlob(canvas, 0.84);
   for (const qualidade of [0.76, 0.68, 0.6, 0.5]) {
     if (blob.size <= LIMITE_BYTES) break;
-    blob = await paraBlob(canvas, qualidade);
-  }
-  return paraBase64(blob);
-}
-
-// Banner do início: computador 3840×840 ou celular 750×464, recortado sem deformar. Mais pesado
-// que a foto de peça, porque ocupa a largura toda da tela.
-const LIMITE_BANNER: Record<TelaBanner, number> = { computador: 600 * 1024, celular: 200 * 1024 };
-
-export async function prepararBanner(img: HTMLImageElement, posX: number, posY: number, tela: TelaBanner): Promise<string> {
-  const { largura, altura } = BANNER[tela];
-  const limite = LIMITE_BANNER[tela];
-  const canvas = document.createElement('canvas');
-  canvas.width = largura;
-  canvas.height = altura;
-  const contexto = canvas.getContext('2d');
-  if (!contexto) throw new Error('Não foi possível preparar a imagem.');
-  const proporcao = largura / altura;
-  const w = Math.min(img.naturalWidth, img.naturalHeight * proporcao);
-  const h = w / proporcao;
-  contexto.fillStyle = '#fff';
-  contexto.fillRect(0, 0, largura, altura);
-  contexto.imageSmoothingQuality = 'high';
-  contexto.drawImage(img, ((img.naturalWidth - w) * posX) / 100, ((img.naturalHeight - h) * posY) / 100, w, h, 0, 0, largura, altura);
-  let blob = await paraBlob(canvas, 0.86);
-  for (const qualidade of [0.8, 0.72, 0.64, 0.56]) {
-    if (blob.size <= limite) break;
     blob = await paraBlob(canvas, qualidade);
   }
   return paraBase64(blob);
