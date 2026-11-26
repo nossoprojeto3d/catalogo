@@ -140,6 +140,7 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
   const [tentou, setTentou] = useState(false);
   const [promptManual, setPromptManual] = useState(false);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
+  const [tela, setTela] = useState<'computador' | 'celular'>(() => (matchMedia('(min-width: 768px)').matches ? 'computador' : 'celular'));
   const urlAberta = useRef<string | null>(null);
   useEffect(() => () => { if (urlAberta.current) URL.revokeObjectURL(urlAberta.current); }, []);
 
@@ -255,85 +256,93 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
   const pequena = !!arte && arte.img.naturalWidth < LARGURA_MINIMA;
   const botaoContorno = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-superficie px-4 text-[15px] font-semibold ring-1 ring-texto/20 disabled:opacity-50';
 
+  const telas = [{ id: 'computador', nome: 'Computador' }, { id: 'celular', nome: 'Celular' }] as const;
+
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-2 md:px-6">
       <button type="button" onClick={voltar} className="-ml-2 inline-flex h-11 items-center gap-1.5 rounded-full pl-2 pr-4 text-[16px] font-medium">
         <ArrowLeft size={22} /> Voltar
       </button>
-      <h1 className="titulo mt-1 text-[26px] md:text-[30px]">{inicial ? `Banner de ${nomeDoDestino(inicial.destino) || '...'}` : 'Novo banner'}</h1>
+      <div className="mt-1 flex items-center justify-between gap-3">
+        <h1 className="titulo min-w-0 text-[26px] md:text-[30px]">{inicial ? `Banner de ${nomeDoDestino(inicial.destino) || '...'}` : 'Novo banner'}</h1>
+        {inicial && (
+          <button type="button" onClick={tocarApagar} disabled={ocupado} className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-3 text-[15px] font-medium text-red-700 disabled:opacity-50">
+            <Trash size={18} /> {confirmarApagar ? 'Toque de novo' : 'Apagar'}
+          </button>
+        )}
+      </div>
 
-      <div className="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] md:items-start md:gap-4">
-        <div className="min-w-0 md:sticky md:top-3">
-          <Bloco titulo="Como aparece no site">
-            <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-suave">Computador</p>
-            <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={1440} />
-            <p className="mb-2 mt-5 text-[13px] font-semibold uppercase tracking-[0.08em] text-suave">Celular</p>
-            <div className="max-w-[300px]">
-              <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={375} />
-            </div>
-          </Bloco>
+      {/* Prévia grande no topo, uma tela por vez */}
+      <section className="mt-4 rounded-2xl bg-superficie p-4 ring-1 ring-linha">
+        <div role="tablist" aria-label="Prévia" className="mb-4 inline-flex rounded-full bg-superficie-2 p-1">
+          {telas.map((t) => (
+            <button key={t.id} type="button" role="tab" aria-selected={tela === t.id} onClick={() => setTela(t.id)} className={`min-h-10 rounded-full px-4 text-[15px] font-semibold ${tela === t.id ? 'bg-superficie shadow-sm ring-1 ring-linha' : 'text-suave'}`}>
+              {t.nome}
+            </button>
+          ))}
         </div>
+        {tela === 'computador'
+          ? <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={1440} />
+          : <div className="mx-auto max-w-[375px]"><Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={375} /></div>}
+      </section>
 
-        <div className="min-w-0 space-y-3 md:space-y-4">
-          <Bloco titulo="Imagem do banner">
-            <label id="banner-imagem" tabIndex={-1} className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-4 text-center ${ec.imagem ? 'border-red-600 bg-red-50' : 'border-linha bg-superficie-2/50'}`}>
-              <span className="inline-flex items-center gap-2 text-[16px] font-semibold"><UploadSimple size={20} /> {urlAtual ? 'Trocar imagem' : 'Enviar imagem'}</span>
-              <span className="text-[13px] text-suave">{BANNER.largura} × {BANNER.altura} px, JPG ou PNG</span>
-              <input type="file" accept="image/*" className="sr-only" onChange={escolherArte} />
+      <div className="mt-3 grid gap-3 md:mt-4 md:grid-cols-2 md:gap-4">
+        <Bloco titulo="Imagem">
+          <label id="banner-imagem" tabIndex={-1} className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-4 text-center ${ec.imagem ? 'border-red-600 bg-red-50' : 'border-linha bg-superficie-2/50'}`}>
+            <span className="inline-flex items-center gap-2 text-[16px] font-semibold"><UploadSimple size={20} /> {urlAtual ? 'Trocar imagem' : 'Enviar imagem'}</span>
+            <span className="text-[13px] text-suave">{BANNER.largura} × {BANNER.altura} px, JPG ou PNG</span>
+            <input type="file" accept="image/*" className="sr-only" onChange={escolherArte} />
+          </label>
+          <Aviso texto={ec.imagem} />
+          {pequena && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Imagem pequena ({arte!.img.naturalWidth} px de largura): pode ficar borrada no computador.</p>}
+          {arte && (sobraLados || sobraAltura) && (
+            <label className={`${ROTULO} mt-3`}>Ajustar o corte
+              <input type="range" min={0} max={100} value={sobraLados ? arte.x : arte.y} onChange={(e) => setArte({ ...arte, ...(sobraLados ? { x: Number(e.target.value) } : { y: Number(e.target.value) }) })} className="mt-2 h-8 w-full accent-[#4a6400]" />
             </label>
-            <Aviso texto={ec.imagem} />
-            {pequena && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Imagem pequena ({arte!.img.naturalWidth} px de largura): pode ficar borrada no computador.</p>}
-            {arte && (sobraLados || sobraAltura) && (
-              <label className={`${ROTULO} mt-3`}>Ajustar o corte
-                <input type="range" min={0} max={100} value={sobraLados ? arte.x : arte.y} onChange={(e) => setArte({ ...arte, ...(sobraLados ? { x: Number(e.target.value) } : { y: Number(e.target.value) }) })} className="mt-2 h-8 w-full accent-[#4a6400]" />
-              </label>
-            )}
-            {inicial?.imagem && (
-              <button type="button" onClick={baixar} disabled={baixando} className={`${botaoContorno} mt-3 w-full`}>
-                <DownloadSimple size={20} /> {baixando ? 'Baixando...' : 'Baixar banner atual'}
-              </button>
-            )}
-
-            <div className="mt-4 flex gap-2.5 rounded-xl bg-superficie-2 p-3 text-[13px] leading-snug">
-              <Info size={18} className="mt-px shrink-0" />
-              <p>
-                No celular o banner aparece inteiro; no computador, as bordas de cima e de baixo podem ser cortadas.
-                Deixe textos e produtos na faixa central ({BANNER.largura} × {BANNER.faixaSegura} px) e use letras grandes.
-              </p>
-            </div>
-
-            <label className={`${ROTULO} mt-4`}>Observações para a IA
-              <textarea className={`${CAMPO} mt-1.5 h-28 py-3 font-normal`} value={b.observacoes ?? ''} onChange={(e) => mudar('observacoes', e.target.value)} placeholder="Ex.: Dia das Mães. Título: Presente que dura. Botão: Ver presentes. Mostrar o vaso da foto em tons de rosa." />
-            </label>
-            <button type="button" onClick={copiarPrompt} className={`${botaoContorno} mt-2 w-full`}><Copy size={20} /> Copiar prompt</button>
-            {promptManual && (
-              <label className={`${ROTULO} mt-3`}>Copie o texto abaixo
-                <textarea readOnly value={prompt} onFocus={(e) => e.currentTarget.select()} className={`${CAMPO} mt-1.5 h-40 py-3 text-[14px] font-normal`} />
-              </label>
-            )}
-          </Bloco>
-
-          <Bloco titulo="Ao tocar no banner">
-            <label className={ROTULO}>Leva para
-              <select id="banner-destino" className={`${campo(ec.destino)} mt-1.5 font-normal`} value={b.destino} onChange={(e) => mudar('destino', e.target.value)} aria-invalid={!!ec.destino}>
-                <option value="" disabled hidden>Escolha onde o banner leva</option>
-                {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
-              </select>
-            </label>
-            <Aviso texto={ec.destino} />
-            {b.destino && !destinoDisponivel(b.destino, arquivo.categorias) && <p className="mt-1.5 text-[13px] text-suave">Sem peças lá agora: o banner fica escondido até a categoria ter peças.</p>}
-          </Bloco>
-
-          <Bloco titulo="Opções">
-            <Interruptor rotulo="No ar" ajuda="Desligado, o banner sai do site e fica guardado aqui." ligado={b.ativo} mudar={(v) => mudar('ativo', v)} />
-          </Bloco>
-
-          {inicial && (
-            <button type="button" onClick={tocarApagar} disabled={ocupado} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full text-[15px] font-medium text-red-700 disabled:opacity-50">
-              <Trash size={18} /> {confirmarApagar ? 'Toque de novo para apagar de vez' : 'Apagar este banner'}
+          )}
+          <div className="mt-3 flex gap-2.5 rounded-xl bg-superficie-2 p-3 text-[13px] leading-snug">
+            <Info size={18} className="mt-px shrink-0" />
+            <p>
+              No celular o banner aparece inteiro; no computador, as bordas de cima e de baixo podem ser cortadas.
+              Deixe textos e produtos na faixa central ({BANNER.largura} × {BANNER.faixaSegura} px) e use letras grandes.
+            </p>
+          </div>
+          {inicial?.imagem && (
+            <button type="button" onClick={baixar} disabled={baixando} className={`${botaoContorno} mt-3 w-full`}>
+              <DownloadSimple size={20} /> {baixando ? 'Baixando...' : 'Baixar banner atual'}
             </button>
           )}
-        </div>
+        </Bloco>
+
+        <Bloco titulo="Ao tocar no banner">
+          <label className={ROTULO}>Leva para
+            <select id="banner-destino" className={`${campo(ec.destino)} mt-1.5 block font-normal`} value={b.destino} onChange={(e) => mudar('destino', e.target.value)} aria-invalid={!!ec.destino}>
+              <option value="" disabled hidden>Escolha onde o banner leva</option>
+              {destinos.map((d) => <option key={d.valor} value={d.valor}>{d.nome}</option>)}
+            </select>
+          </label>
+          <Aviso texto={ec.destino} />
+          {b.destino && !destinoDisponivel(b.destino, arquivo.categorias) && <p className="mt-1.5 text-[13px] text-suave">Sem peças lá agora: o banner fica escondido até a categoria ter peças.</p>}
+          <div className="mt-5 border-t border-linha pt-4">
+            <Interruptor rotulo="No ar" ajuda="Desligado, o banner sai do site e fica guardado aqui." ligado={b.ativo} mudar={(v) => mudar('ativo', v)} />
+          </div>
+        </Bloco>
+      </div>
+
+      <div className="mt-3 md:mt-4">
+        <Bloco titulo="Criar com IA">
+          <div className="flex flex-col gap-2 md:flex-row md:items-end md:gap-3">
+            <label className={`${ROTULO} min-w-0 flex-1`}>Observações para a IA
+              <textarea className={`${CAMPO} mt-1.5 h-24 py-3 font-normal`} value={b.observacoes ?? ''} onChange={(e) => mudar('observacoes', e.target.value)} placeholder="Ex.: Dia das Mães. Título: Presente que dura. Botão: Ver presentes. Mostrar o vaso da foto em tons de rosa." />
+            </label>
+            <button type="button" onClick={copiarPrompt} className={`${botaoContorno} w-full md:w-auto md:shrink-0 md:px-6`}><Copy size={20} /> Copiar prompt</button>
+          </div>
+          {promptManual && (
+            <label className={`${ROTULO} mt-3`}>Copie o texto abaixo
+              <textarea readOnly value={prompt} onFocus={(e) => e.currentTarget.select()} className={`${CAMPO} mt-1.5 h-40 py-3 text-[14px] font-normal`} />
+            </label>
+          )}
+        </Bloco>
       </div>
 
       <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} />
