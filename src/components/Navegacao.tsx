@@ -1,4 +1,5 @@
 import { House, List, MagnifyingGlass, ShoppingBag } from '@phosphor-icons/react';
+import { marca as marcaAtual } from '../lib/marca';
 import type { ReactNode } from 'react';
 import { ID_SACOLA } from '../lib/efeitos';
 import { irPara } from '../hooks/useRota';
@@ -32,11 +33,12 @@ export function Navegacao() {
   const setBusca = useUI((s) => s.setBuscaAberta);
   const setLista = useUI((s) => s.setListaAberta);
   const setMenu = useUI((s) => s.setMenuAberto);
+  useUI((s) => s.status); // o nome da marca chega com o catálogo
   const ariaSacola = `Abrir sacola (${quantidade} ${quantidade === 1 ? 'item' : 'itens'})`;
   const marca = (
     <a href="#inicio" className="flex items-center gap-2.5 py-2">
       <Logo className="h-9" />
-      <span className="titulo whitespace-nowrap text-[17px]">Nosso Projeto 3D</span>
+      <span className="titulo whitespace-nowrap text-[17px]">{marcaAtual().nome}</span>
     </a>
   );
 

@@ -1,5 +1,7 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { WhatsappLogo } from '@phosphor-icons/react';
+import { desenhoDaLogo, type DesenhoLogo } from '../lib/marca';
+import { useUI } from '../store/ui';
 
 type Tom = 'acento' | 'contorno';
 
@@ -50,15 +52,18 @@ export function BotaoIcone({ className = '', children, ...props }: ComponentProp
   );
 }
 
-// A logo em SVG é recortada como máscara: assume a cor do texto ao redor,
-// então funciona em qualquer cor de barra.
-export function Logo({ className = '' }: { className?: string }) {
-  const url = `url(${import.meta.env.BASE_URL}logo.svg)`;
+// Logo da marca. No modo "cor do texto" a imagem vira máscara e assume a cor ao redor
+// (funciona em qualquer cor de barra); no modo "original" aparece como foi enviada.
+export function Logo({ className = '', desenho }: { className?: string; desenho?: DesenhoLogo }) {
+  useUI((s) => s.status); // redesenha quando o catálogo (e a marca) chega
+  const d = desenho ?? desenhoDaLogo();
+  if (d.original) return <img src={d.url} alt="" aria-hidden className={`inline-block w-auto object-contain ${className}`} style={{ aspectRatio: d.proporcao }} />;
+  const url = `url("${d.url}")`;
   return (
     <span
       aria-hidden
-      className={`inline-block aspect-[1500/1764] bg-current ${className}`}
-      style={{ maskImage: url, WebkitMaskImage: url, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat', maskPosition: 'center', WebkitMaskPosition: 'center' }}
+      className={`inline-block bg-current ${className}`}
+      style={{ aspectRatio: d.proporcao, maskImage: url, WebkitMaskImage: url, maskSize: 'contain', WebkitMaskSize: 'contain', maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat', maskPosition: 'center', WebkitMaskPosition: 'center' }}
     />
   );
 }

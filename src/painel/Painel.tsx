@@ -1,4 +1,4 @@
-import { ArrowLeft, Images, Package, SignOut, Storefront } from '@phosphor-icons/react';
+import { ArrowLeft, Images, Package, Palette, SignOut, Storefront } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Botao, Logo } from '../components/Botoes';
@@ -7,6 +7,10 @@ import { definirLoja, nomeDoDestino, type Banner, type Loja } from '../lib/loja'
 import { aplicarBanner, aplicarLoja, caminhoDaArte, descreverBanner, imagemPropria, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
 import { FichaBanner, ListaBanners, type PedidoBanner } from './BannersPainel';
 import { LojaPainel } from './LojaPainel';
+import { IdentidadePainel, type PedidoMarca } from './IdentidadePainel';
+import { aplicarMarcaNoArquivo, mesmaMarca } from './identidade';
+import { aplicarMarca, completarMarca, desenhoDaLogo, type DesenhoLogo } from '../lib/marca';
+import { tipoDaImagem } from '../demo';
 import { imagemDemo } from '../demo';
 import { nomeGuardado } from './chaveLocal';
 import { Configurar, Desbloquear } from './Acesso';
@@ -19,16 +23,18 @@ const AVISO_PUBLICACAO = RAMO === 'main' ? 'Aparece no site em 1 a 2 minutos.' :
 const MSG_PECA_MUDOU = 'Outra pessoa alterou esta peça agora há pouco. Recarregue a lista para ver a versão nova.';
 const MSG_BANNER_MUDOU = 'Outra pessoa alterou este banner agora há pouco. Recarregue para ver a versão nova.';
 const MSG_LOJA_MUDOU = 'Outra pessoa alterou a loja agora há pouco. Recarregue para ver a versão nova.';
-const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU];
+const MSG_MARCA_MUDOU = 'Outra pessoa alterou a identidade agora há pouco. Recarregue para ver a versão nova.';
+const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU, MSG_MARCA_MUDOU];
 
 type Fase = 'configurar' | 'senha' | 'pronto';
-type Aba = 'pecas' | 'banners' | 'loja';
+type Aba = 'pecas' | 'banners' | 'loja' | 'identidade';
 type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null };
 
 const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
   { valor: 'pecas', nome: 'Peças', icone: <Package size={18} /> },
   { valor: 'banners', nome: 'Banners', icone: <Images size={18} /> },
   { valor: 'loja', nome: 'Loja', icone: <Storefront size={18} /> },
+  { valor: 'identidade', nome: 'Identidade', icone: <Palette size={18} /> },
 ];
 
 export function Painel() {
@@ -52,6 +58,8 @@ export function Painel() {
 
   // Regras de combos e brindes da ficha seguem a loja do arquivo aberto.
   useEffect(() => { if (dados) definirLoja(dados.arquivo.loja); }, [dados]);
+  // O painel usa as cores da marca salva (a prévia da aba Identidade mostra as não salvas).
+  useEffect(() => { if (dados) aplicarMarca(dados.arquivo.marca, { titulo: false }); }, [dados]);
 
   const trocarAba = (nova: Aba) => {
     if (nova === aba) return;
@@ -297,6 +305,21 @@ export function Painel() {
     toast.success(`Loja salva. ${AVISO_PUBLICACAO}`);
   };
 
+  /* ---------- identidade ---------- */
+  const salvarMarca = async ({ original, marca, imagens, apagar }: PedidoMarca) => {
+    let salva = false;
+    await comVersaoAtual((atual) => (mesmaMarca(atual.arquivo.marca, original) ? null : MSG_MARCA_MUDOU), async (atual) => {
+      const arquivo = aplicarMarcaNoArquivo(atual.arquivo, marca);
+      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a identidade pelo painel (${nome})`, imagens, apagarImagens: apagar });
+      salva = true;
+      return { ...atual, arquivo, shaCommit };
+    });
+    if (!salva) return;
+    if (imagens.length) setFotosRecentes((m) => { const novo = new Map(m); for (const i of imagens) novo.set(`banner:${i.caminho}`, `data:${tipoDaImagem(i.caminho)};base64,${i.base64}`); return novo; });
+    alterado.current = false;
+    toast.success(`Identidade salva. ${AVISO_PUBLICACAO}`);
+  };
+
   const recarregar = () => {
     fecharFicha();
     void carregar();
@@ -309,7 +332,7 @@ export function Painel() {
   const bannerEmEdicao = tela.tipo === 'banner' && dados && tela.id ? dados.arquivo.banners?.find((b) => b.id === tela.id) ?? null : null;
 
   return (
-    <Moldura sair={sair} temAlteracao={() => alterado.current}>
+    <Moldura sair={sair} temAlteracao={() => alterado.current} logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
       {erroCarga && !dados ? (
         <main className="mx-auto max-w-md px-4 py-12 text-center">
           <p role="alert" className="text-[15px] text-suave">{erroCarga}</p>
@@ -322,14 +345,15 @@ export function Painel() {
           <nav aria-label="Seções do painel" className="mx-auto w-full max-w-5xl px-4 pt-3 md:px-6">
             <div className="flex rounded-full bg-superficie p-1 ring-1 ring-linha md:w-fit">
               {ABAS.map((a) => (
-                <button key={a.valor} type="button" onClick={() => trocarAba(a.valor)} aria-current={aba === a.valor ? 'page' : undefined} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-[15px] font-semibold md:flex-none md:px-6 ${aba === a.valor ? 'bg-acento text-sobre-acento' : 'text-texto'}`}>
-                  {a.icone} {a.nome}
+                <button key={a.valor} type="button" onClick={() => trocarAba(a.valor)} aria-current={aba === a.valor ? 'page' : undefined} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full px-2 text-[15px] font-semibold md:flex-none md:px-6 ${aba === a.valor ? 'bg-acento text-sobre-acento' : 'text-texto'}`}>
+                  <span className="max-md:hidden">{a.icone}</span> {a.nome}
                 </button>
               ))}
             </div>
           </nav>
           {aba === 'pecas' && <Lista nome={nome} arquivo={dados.arquivo} urlFoto={urlFoto} abrir={abrir} atualizar={() => void carregar()} atualizando={atualizando} filtros={filtros} mudarFiltros={setFiltros} />}
           {aba === 'banners' && <ListaBanners arquivo={dados.arquivo} urlImagem={urlImagem} abrir={abrirBanner} mover={mudarOrdem} />}
+          {aba === 'identidade' && <IdentidadePainel key={dados.shaCommit} arquivo={dados.arquivo} urlImagem={urlImagem} salvar={salvarMarca} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
           {aba === 'loja' && <LojaPainel key={dados.shaCommit} arquivo={dados.arquivo} salvar={salvarLoja} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
         </>
       ) : tela.tipo === 'banner' ? (
@@ -361,13 +385,13 @@ export function Painel() {
   );
 }
 
-function Moldura({ sair, temAlteracao, children }: { sair?: () => void; temAlteracao?: () => boolean; children: React.ReactNode }) {
+function Moldura({ sair, temAlteracao, logo, children }: { sair?: () => void; temAlteracao?: () => boolean; logo?: DesenhoLogo; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-fundo text-texto">
       <header className="bg-barra text-sobre-barra">
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 md:px-6">
         <span className="flex items-center gap-2.5">
-          <Logo className="h-8" />
+          <Logo className="h-8" desenho={logo} />
           <span className="titulo text-[17px]">Painel</span>
         </span>
         <span className="-mr-2 flex items-center gap-1">

@@ -27,6 +27,7 @@ const b64 = (texto: string) => {
   for (const byte of new TextEncoder().encode(texto)) s += String.fromCharCode(byte);
   return btoa(s);
 };
+export const tipoDaImagem = (caminho: string) => (caminho.endsWith('.svg') ? 'image/svg+xml' : caminho.endsWith('.png') ? 'image/png' : 'image/jpeg');
 const resposta = (dados: unknown, status = 200) => new Response(JSON.stringify(dados), { status, headers: { 'Content-Type': 'application/json' } });
 
 export function instalarGithubFalso() {
@@ -69,7 +70,7 @@ export function instalarGithubFalso() {
       for (const item of arvore) {
         const relativo = item.path.replace(/^public\//, '');
         if (item.path === 'public/catalogo.json' && item.sha) localStorage.setItem(CHAVE_ARQUIVO, blobs.get(item.sha)!.content);
-        else if (item.sha) imagens[relativo] = `data:image/jpeg;base64,${blobs.get(item.sha)!.content}`;
+        else if (item.sha) imagens[relativo] = `data:${tipoDaImagem(relativo)};base64,${blobs.get(item.sha)!.content}`;
         else delete imagens[relativo];
       }
       try {

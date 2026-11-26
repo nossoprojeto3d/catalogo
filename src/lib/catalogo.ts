@@ -1,4 +1,5 @@
 import { definirLoja, ehCategoriaDeBrindes, type Banner, type Loja } from './loja';
+import { aplicarMarca, type Marca } from './marca';
 import { paraNumero, precoUnitario } from './preco';
 
 export type Produto = {
@@ -173,7 +174,7 @@ export function buscar(categorias: Categoria[], termo: string): Produto[] {
 /* ---------- Arquivo do catálogo (public/catalogo.json, editado pelo painel) ---------- */
 
 export type Peca = Omit<Produto, 'categoria'>;
-export type ArquivoCatalogo = { categorias: { nome: string; produtos: Peca[] }[]; banners?: Banner[]; loja?: Partial<Loja> };
+export type ArquivoCatalogo = { categorias: { nome: string; produtos: Peca[] }[]; banners?: Banner[]; loja?: Partial<Loja>; marca?: Partial<Marca> };
 export type CatalogoCarregado = { categorias: Categoria[]; banners: Banner[] };
 
 export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {
@@ -198,6 +199,7 @@ export async function carregarCatalogo(tentativas = 2): Promise<CatalogoCarregad
       arquivo = await resposta.json();
     }
     definirLoja(arquivo.loja);
+    if (typeof document !== 'undefined') aplicarMarca(arquivo.marca);
     return { categorias: categoriasDoArquivo(arquivo), banners: arquivo.banners ?? [] };
   } catch (erro) {
     if (tentativas <= 1) throw erro;

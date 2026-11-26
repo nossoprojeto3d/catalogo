@@ -1,5 +1,6 @@
 import { InstagramLogo } from '@phosphor-icons/react';
 import { loja } from '../lib/loja';
+import { marca } from '../lib/marca';
 import { useUI } from '../store/ui';
 import { MENSAGEM_GERAL, linkWhatsapp } from '../lib/whatsapp';
 import { Camadas, IconeWhats, Logo } from './Botoes';
@@ -14,7 +15,7 @@ export function Rodape() {
       <div className="relative mx-auto grid max-w-[1240px] gap-6 px-4 py-8 md:grid-cols-3 md:items-center md:px-6 md:py-12">
         <div className="flex items-center gap-3">
           <Logo className="h-12" />
-          <p className="titulo text-[18px]">Nosso Projeto 3D</p>
+          <p className="titulo text-[18px]">{marca().nome}</p>
         </div>
         <div className="text-[15px]">
           {rodape.regiao && <p>{rodape.regiao}</p>}

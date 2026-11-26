@@ -22,7 +22,7 @@ function pularSacola(sacola: HTMLElement) {
     width: `${r.width}px`,
     height: `${r.height}px`,
     borderRadius: '999px',
-    border: '2px solid #c6f432',
+    border: '2px solid var(--color-acento)',
     pointerEvents: 'none',
     zIndex: '70',
   });
