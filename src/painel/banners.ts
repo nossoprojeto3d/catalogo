@@ -1,5 +1,5 @@
 import type { ArquivoCatalogo } from '../lib/catalogo';
-import { BANNER, completarLoja, nomeDoDestino, type Banner, type Loja } from '../lib/loja';
+import { BANNER, completarLoja, nomeDoDestino, type Banner, type Loja, type TelaBanner } from '../lib/loja';
 
 // Regras dos banners e da loja no painel, sem tela nem internet: dá para testar sozinhas.
 
@@ -9,10 +9,11 @@ export const PASTA_BANNERS = 'banners';
 export const imagemPropria = (caminho: string) => caminho.startsWith(`${PASTA_BANNERS}/`);
 
 // Nome novo a cada envio: o celular de quem já abriu o site não fica com a arte antiga guardada.
-export const caminhoDaArte = (id: string) => `${PASTA_BANNERS}/${id}-${Date.now().toString(36)}.jpg`;
+export const caminhoDaArte = (id: string, tela: TelaBanner, versao = Date.now().toString(36)) =>
+  `${PASTA_BANNERS}/${id}-${tela === 'celular' ? 'cel' : 'pc'}-${versao}.jpg`;
 
 export function bannerVazio(id: string): Banner {
-  return { id, ativo: true, destino: '', imagem: '', observacoes: '' };
+  return { id, ativo: true, destino: '', imagem: '', imagemCelular: '', observacoes: '' };
 }
 
 export function aplicarBanner(arquivo: ArquivoCatalogo, banner: Banner): ArquivoCatalogo {
@@ -37,11 +38,12 @@ export function moverBanner(arquivo: ArquivoCatalogo, id: string, direcao: -1 | 
 
 export const mesmoBanner = (a: Banner | undefined, b: Banner | undefined) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
 
-export type ErrosDoBanner = Partial<Record<'destino' | 'imagem', string>>;
+export type ErrosDoBanner = Partial<Record<'destino' | 'computador' | 'celular', string>>;
 
-export function errosDoBanner(b: Pick<Banner, 'destino'>, temImagem: boolean): ErrosDoBanner {
+export function errosDoBanner(b: Pick<Banner, 'destino'>, tem: Record<TelaBanner, boolean>): ErrosDoBanner {
   const erros: ErrosDoBanner = {};
-  if (!temImagem) erros.imagem = 'Envie a imagem do banner.';
+  if (!tem.computador) erros.computador = 'Envie a imagem do computador.';
+  if (!tem.celular) erros.celular = 'Envie a imagem do celular.';
   if (!b.destino) erros.destino = 'Escolha para onde o banner leva.';
   return erros;
 }
@@ -49,7 +51,7 @@ export function errosDoBanner(b: Pick<Banner, 'destino'>, temImagem: boolean): E
 export function descreverBanner(antes: Banner | null, depois: Banner, quem: string): string {
   const nome = nomeDoDestino(depois.destino) || 'sem destino';
   if (!antes) return `Criar banner para ${nome} pelo painel (${quem})`;
-  if (antes.ativo !== depois.ativo && antes.imagem === depois.imagem && antes.destino === depois.destino) {
+  if (antes.ativo !== depois.ativo && antes.imagem === depois.imagem && antes.imagemCelular === depois.imagemCelular && antes.destino === depois.destino) {
     return `${depois.ativo ? 'Ligar' : 'Pausar'} o banner de ${nome} pelo painel (${quem})`;
   }
   return `Alterar o banner de ${nome} pelo painel (${quem})`;
@@ -57,32 +59,36 @@ export function descreverBanner(antes: Banner | null, depois: Banner, quem: stri
 
 /* ---------- prompt da imagem ---------- */
 
-const { largura, altura, faixaSegura } = BANNER;
-const folga = (altura - faixaSegura) / 2;
+const pc = BANNER.computador;
+const cel = BANNER.celular;
+const lateral = (pc.largura - pc.faixaSegura) / 2;
 
-// Texto do botão "Copiar prompt": medidas e qualidade que o site precisa, mais o que a pessoa escreveu.
+// Texto do botão "Copiar prompt": as duas imagens, com medidas e qualidade que o site precisa,
+// mais o que a pessoa escreveu.
 export function promptDoBanner(observacoes: string): string {
   const pedido = observacoes.trim() || '(escreva aqui o tema, os textos exatos e a peça que quer mostrar)';
-  return `Crie a imagem de um banner para o site de uma loja de peças impressas em 3D
-(decoração, presentes e brindes).
+  return `Crie duas imagens de um mesmo banner para o site de uma loja de peças impressas em 3D
+(decoração, presentes e brindes): uma para computador e outra para celular, com o mesmo
+tema, as mesmas cores e os mesmos textos.
 
 O que eu quero no banner:
 ${pedido}
 
-Medidas e qualidade:
-- Exatamente ${largura} x ${altura} pixels (proporção 12:5), paisagem, JPEG de alta qualidade.
-- Imagem nítida, sem borrão, sem serrilhado e sem marca d'água.
+Imagem 1, computador:
+- Exatamente ${pc.largura} x ${pc.altura} pixels (faixa larga e baixa), JPEG de alta qualidade.
+- Em telas menores as laterais são cortadas. Deixe textos, botão e produtos dentro da faixa
+  central de ${pc.faixaSegura} pixels de largura (${lateral} pixels livres em cada lateral);
+  nas laterais, só o fundo continuando.
+- Textos à esquerda e a peça à direita, com folga em cima e embaixo.
 
-Onde colocar as coisas:
-- No celular o banner aparece inteiro, mas pequeno (cerca de 375 pixels de
-  largura). Use poucos textos e letras grandes: título com pelo menos 100 pixels
-  de altura, no máximo uma frase curta e um botão.
-- No computador, as bordas de cima e de baixo podem ser cortadas. Deixe textos,
-  botão e produtos dentro da faixa central de ${largura} x ${faixaSegura} pixels
-  (${folga} pixels livres em cima e ${folga} embaixo) e 120 pixels livres nas laterais.
+Imagem 2, celular:
+- Exatamente ${cel.largura} x ${cel.altura} pixels, JPEG de alta qualidade. Aparece inteira.
+- Pouco texto e letras grandes: título com pelo menos 60 pixels de altura, um botão e,
+  se couber, nenhuma frase extra. A peça ao lado do texto.
 
-Textos:
-- Em português do Brasil, com acentos corretos. Confira letra por letra.
+As duas:
+- Nítidas, sem borrão, sem serrilhado e sem marca d'água.
+- Textos em português do Brasil, com acentos corretos. Confira letra por letra.
 - Escreva só os textos que eu pedi. Não invente frases, preços nem promoções.
 - Bom contraste entre o texto e o fundo.
 
@@ -92,8 +98,8 @@ Se eu anexar a foto de uma peça, ela é o destaque: mantenha a peça idêntica
 Se eu não disser o estilo, use a identidade da loja: verde-limão (#C6F432),
 verde escuro (#17492F), grafite e branco, títulos em fonte larga e pesada.
 
-Antes de entregar, confira: ${largura} x ${altura} px, textos corretos e legíveis,
-nada importante nas bordas de cima e de baixo.`;
+Antes de entregar, confira: ${pc.largura} x ${pc.altura} px e ${cel.largura} x ${cel.altura} px, textos corretos e
+legíveis, nada importante nas laterais da imagem do computador.`;
 }
 
 /* ---------- loja ---------- */

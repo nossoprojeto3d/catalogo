@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Botao } from '../components/Botoes';
 import { ArteBanner } from '../components/ArteBanner';
 import type { ArquivoCatalogo } from '../lib/catalogo';
-import { alturaDoBanner, BANNER, destinoDisponivel, ehCategoriaDeBrindes, nomeDoDestino, novoId, type Banner } from '../lib/loja';
+import { alturaDoBanner, BANNER, destinoDisponivel, ehCategoriaDeBrindes, nomeDoDestino, novoId, type Banner, type TelaBanner } from '../lib/loja';
 import { CAMPO, ROTULO } from './Acesso';
 import { bannerVazio, errosDoBanner, promptDoBanner, type ErrosDoBanner } from './banners';
 import { Aviso, Bloco, campo, Interruptor, type FotoNova } from './Ficha';
@@ -12,7 +12,8 @@ import { carregarImagem, prepararBanner } from './foto';
 import { ErroPainel } from './github';
 
 // Banner em escala, do jeito que aparece numa tela da largura pedida (375 celular, 1440 computador).
-function Previa({ banner, urlImagem, posicao, largura }: { banner: Banner; urlImagem: string | null; posicao?: { x: number; y: number }; largura: number }) {
+function Previa({ banner, url, novas, tela }: { banner: Banner; url: (caminho: string) => string | null; novas: Partial<Record<TelaBanner, string>>; tela: TelaBanner }) {
+  const largura = tela === 'celular' ? 375 : 1440;
   const caixa = useRef<HTMLDivElement>(null);
   const [escala, setEscala] = useState(1);
   const altura = alturaDoBanner(largura);
@@ -29,7 +30,7 @@ function Previa({ banner, urlImagem, posicao, largura }: { banner: Banner; urlIm
     <div ref={caixa} className="w-full">
       <div className="relative overflow-hidden rounded-xl ring-1 ring-linha" style={{ height: altura * escala, width: largura * escala }}>
         <div className="@container absolute left-0 top-0 origin-top-left" style={{ width: largura, transform: `scale(${escala})` }}>
-          <ArteBanner banner={banner} urlImagem={urlImagem} posicao={posicao} link={false} />
+          <ArteBanner banner={banner} url={url} novas={novas} tela={tela} link={false} />
         </div>
       </div>
     </div>
@@ -55,7 +56,7 @@ type PropsLista = {
 export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
   const banners = arquivo.banners ?? [];
   const [movendo, setMovendo] = useState(false);
-  const noAr = banners.filter((b) => b.ativo && b.imagem && destinoDisponivel(b.destino, arquivo.categorias)).length;
+  const noAr = banners.filter((b) => b.ativo && (b.imagem || b.imagemCelular) && destinoDisponivel(b.destino, arquivo.categorias)).length;
 
   const trocar = async (id: string, direcao: -1 | 1) => {
     setMovendo(true);
@@ -90,14 +91,14 @@ export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
               <li key={b.id} className="flex items-center gap-2 rounded-2xl bg-superficie p-2 ring-1 ring-linha">
                 <button type="button" onClick={() => abrir(b.id)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
                   <span className="@container block w-[120px] shrink-0 overflow-hidden rounded-xl md:w-[168px]">
-                    <ArteBanner banner={b} urlImagem={b.imagem ? urlImagem(b.imagem) : null} link={false} />
+                    <ArteBanner banner={b} url={urlImagem} tela="computador" link={false} />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-medium">Leva para {nomeDoDestino(b.destino) || '...'}</span>
                     <span className="mt-1.5 flex flex-wrap gap-1">
                       {b.ativo ? <Etiqueta tom="noAr">No ar</Etiqueta> : <Etiqueta tom="pausado">Pausado</Etiqueta>}
                       {b.ativo && semPecas && <Etiqueta tom="alerta">Categoria vazia</Etiqueta>}
-                      {!b.imagem && <Etiqueta tom="alerta">Sem imagem</Etiqueta>}
+                      {(!b.imagem || !b.imagemCelular) && <Etiqueta tom="alerta">{!b.imagem && !b.imagemCelular ? 'Sem imagem' : !b.imagem ? 'Falta a do computador' : 'Falta a do celular'}</Etiqueta>}
                     </span>
                   </span>
                 </button>
@@ -114,7 +115,7 @@ export function ListaBanners({ arquivo, urlImagem, abrir, mover }: PropsLista) {
   );
 }
 
-export type PedidoBanner = { original: Banner | null; banner: Banner; arte?: string };
+export type PedidoBanner = { original: Banner | null; banner: Banner; artes: Partial<Record<TelaBanner, string>> };
 
 type PropsFicha = {
   inicial: Banner | null;
@@ -127,30 +128,31 @@ type PropsFicha = {
   avisarAlterado: (alterado: boolean) => void;
 };
 
-// Abaixo disso a imagem fica borrada no computador.
-const LARGURA_MINIMA = 1600;
+const NOMES: Record<TelaBanner, string> = { computador: 'Computador', celular: 'Celular' };
+const TELAS: TelaBanner[] = ['computador', 'celular'];
 
 export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, voltar, recarregar, avisarAlterado }: PropsFicha) {
   const [b, setB] = useState<Banner>(() => ({ ...bannerVazio(novoId('banner')), ...inicial }));
-  const [arte, setArte] = useState<FotoNova | null>(null);
+  const [artes, setArtes] = useState<Partial<Record<TelaBanner, FotoNova>>>({});
   const [erros, setErros] = useState<string[]>([]);
   const [conflito, setConflito] = useState(false);
   const [ocupado, setOcupado] = useState(false);
-  const [baixando, setBaixando] = useState(false);
+  const [baixando, setBaixando] = useState<TelaBanner | null>(null);
   const [tentou, setTentou] = useState(false);
   const [promptManual, setPromptManual] = useState(false);
   const [confirmarApagar, setConfirmarApagar] = useState(false);
-  const [tela, setTela] = useState<'computador' | 'celular'>(() => (matchMedia('(min-width: 768px)').matches ? 'computador' : 'celular'));
-  const urlAberta = useRef<string | null>(null);
-  useEffect(() => () => { if (urlAberta.current) URL.revokeObjectURL(urlAberta.current); }, []);
+  const [tela, setTela] = useState<TelaBanner>(() => (matchMedia('(min-width: 768px)').matches ? 'computador' : 'celular'));
+  const urlsAbertas = useRef<string[]>([]);
+  useEffect(() => () => urlsAbertas.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const mudar = <K extends keyof Banner>(chave: K, valor: Banner[K]) => setB((atual) => ({ ...atual, [chave]: valor }));
   const limpo = (x: Banner): Banner => ({ ...bannerVazio(x.id), ...x, observacoes: x.observacoes?.trim() ?? '' });
-  const alterado = !!arte || JSON.stringify(limpo(b)) !== JSON.stringify(limpo(inicial ?? bannerVazio(b.id)));
+  const alterado = !!artes.computador || !!artes.celular || JSON.stringify(limpo(b)) !== JSON.stringify(limpo(inicial ?? bannerVazio(b.id)));
   useEffect(() => avisarAlterado(alterado), [alterado, avisarAlterado]);
 
-  const ec: ErrosDoBanner = tentou ? errosDoBanner(b, !!arte || !!b.imagem) : {};
-  const urlAtual = arte ? arte.url : b.imagem ? urlImagem(b.imagem) : null;
+  const tem = { computador: !!artes.computador || !!b.imagem, celular: !!artes.celular || !!b.imagemCelular };
+  const ec: ErrosDoBanner = tentou ? errosDoBanner(b, tem) : {};
+  const novas = { computador: artes.computador?.url, celular: artes.celular?.url };
   const prompt = promptDoBanner(b.observacoes ?? '');
 
   // Destinos: todas as peças, brindes e cada categoria comum (vazia avisa que o banner não aparece).
@@ -160,16 +162,16 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     ...arquivo.categorias.filter((c) => !ehCategoriaDeBrindes(c.nome)).map((c) => ({ valor: `#categoria/${encodeURIComponent(c.nome)}`, nome: c.produtos.length ? c.nome : `${c.nome} (vazia)` })),
   ], [arquivo]);
 
-  const escolherArte = async (e: ChangeEvent<HTMLInputElement>) => {
+  const escolherArte = (qual: TelaBanner) => async (e: ChangeEvent<HTMLInputElement>) => {
     const arquivoImagem = e.target.files?.[0];
     e.target.value = '';
     if (!arquivoImagem) return;
     const url = URL.createObjectURL(arquivoImagem);
     try {
       const img = await carregarImagem(url);
-      if (urlAberta.current) URL.revokeObjectURL(urlAberta.current);
-      urlAberta.current = url;
-      setArte({ url, img, x: 50, y: 50 });
+      urlsAbertas.current.push(url);
+      setArtes((a) => ({ ...a, [qual]: { url, img, x: 50, y: 50 } }));
+      setTela(qual);
       setErros([]);
     } catch (falha) {
       URL.revokeObjectURL(url);
@@ -178,18 +180,18 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
   };
 
   // Entrega o arquivo que está no site, como está.
-  const baixar = async () => {
-    if (!inicial?.imagem) return;
-    const url = urlImagem(inicial.imagem);
-    if (!url) return;
-    setBaixando(true);
+  const baixar = async (qual: TelaBanner) => {
+    const caminho = inicial ? (qual === 'celular' ? inicial.imagemCelular : inicial.imagem) : '';
+    const url = caminho ? urlImagem(caminho) : null;
+    if (!url || !inicial) return;
+    setBaixando(qual);
     try {
       const resposta = await fetch(url);
       if (!resposta.ok) throw new Error(String(resposta.status));
       const endereco = URL.createObjectURL(await resposta.blob());
       const link = document.createElement('a');
       link.href = endereco;
-      link.download = `banner-${(nomeDoDestino(inicial.destino) || inicial.id).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.jpg`;
+      link.download = `banner-${(nomeDoDestino(inicial.destino) || inicial.id).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${qual}.jpg`;
       document.body.append(link);
       link.click();
       link.remove();
@@ -197,7 +199,7 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     } catch {
       toast.error('Não foi possível baixar. Se o banner acabou de ser salvo, espere 1 a 2 minutos e tente de novo.');
     } finally {
-      setBaixando(false);
+      setBaixando(null);
     }
   };
 
@@ -220,8 +222,8 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     setTentou(true);
     setErros([]);
     setConflito(false);
-    const problemas = errosDoBanner(b, !!arte || !!b.imagem);
-    const alvo = problemas.imagem ? 'banner-imagem' : problemas.destino ? 'banner-destino' : null;
+    const problemas = errosDoBanner(b, tem);
+    const alvo = problemas.computador ? 'banner-computador' : problemas.celular ? 'banner-celular' : problemas.destino ? 'banner-destino' : null;
     if (alvo) {
       const el = document.getElementById(alvo);
       el?.focus({ preventScroll: true });
@@ -230,8 +232,12 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     }
     setOcupado(true);
     try {
-      const base64 = arte ? await prepararBanner(arte.img, arte.x, arte.y) : undefined;
-      await salvar({ original: inicial, banner: limpo(b), arte: base64 });
+      const prontas: PedidoBanner['artes'] = {};
+      for (const qual of TELAS) {
+        const arte = artes[qual];
+        if (arte) prontas[qual] = await prepararBanner(arte.img, arte.x, arte.y, qual);
+      }
+      await salvar({ original: inicial, banner: limpo(b), artes: prontas });
     } catch (falha) {
       tratarFalha(falha);
       setOcupado(false);
@@ -250,13 +256,36 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
     }
   };
 
-  const proporcao = arte ? arte.img.naturalWidth / arte.img.naturalHeight : 0;
-  const sobraLados = !!arte && proporcao > BANNER.largura / BANNER.altura + 0.01;
-  const sobraAltura = !!arte && proporcao < BANNER.largura / BANNER.altura - 0.01;
-  const pequena = !!arte && arte.img.naturalWidth < LARGURA_MINIMA;
   const botaoContorno = 'inline-flex min-h-11 items-center justify-center gap-2 rounded-full bg-superficie px-4 text-[15px] font-semibold ring-1 ring-texto/20 disabled:opacity-50';
 
-  const telas = [{ id: 'computador', nome: 'Computador' }, { id: 'celular', nome: 'Celular' }] as const;
+  // Um campo de envio por tela, com o aviso de imagem pequena ou de outra proporção.
+  const campoImagem = (qual: TelaBanner) => {
+    const medida = BANNER[qual];
+    const arte = artes[qual];
+    const erro = ec[qual];
+    const atual = qual === 'celular' ? b.imagemCelular : b.imagem;
+    const proporcao = arte ? arte.img.naturalWidth / arte.img.naturalHeight : 0;
+    const outraProporcao = !!arte && Math.abs(proporcao - medida.largura / medida.altura) > 0.02;
+    const pequena = !!arte && arte.img.naturalWidth < medida.largura * 0.6;
+    return (
+      <div key={qual}>
+        <p className={ROTULO}>{NOMES[qual]}</p>
+        <label id={`banner-${qual}`} tabIndex={-1} className={`mt-1.5 flex min-h-[80px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-3 text-center ${erro ? 'border-red-600 bg-red-50' : 'border-linha bg-superficie-2/50'}`}>
+          <span className="inline-flex items-center gap-2 text-[16px] font-semibold"><UploadSimple size={20} /> {arte || atual ? 'Trocar imagem' : 'Enviar imagem'}</span>
+          <span className="text-[13px] text-suave">{medida.largura} × {medida.altura} px</span>
+          <input type="file" accept="image/*" className="sr-only" onChange={escolherArte(qual)} />
+        </label>
+        <Aviso texto={erro} />
+        {pequena && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Imagem pequena ({arte!.img.naturalWidth} px de largura): pode ficar borrada.</p>}
+        {outraProporcao && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Medida diferente: vai ser cortada no meio para {medida.largura} × {medida.altura}. Confira na prévia.</p>}
+        {atual && !arte && (
+          <button type="button" onClick={() => baixar(qual)} disabled={baixando === qual} className={`${botaoContorno} mt-2 w-full`}>
+            <DownloadSimple size={20} /> {baixando === qual ? 'Baixando...' : 'Baixar atual'}
+          </button>
+        )}
+      </div>
+    );
+  };
 
   return (
     <main className="mx-auto w-full max-w-5xl px-4 pb-28 pt-2 md:px-6">
@@ -275,43 +304,27 @@ export function FichaBanner({ inicial, arquivo, urlImagem, salvar, apagar, volta
       {/* Prévia grande no topo, uma tela por vez */}
       <section className="mt-4 rounded-2xl bg-superficie p-4 ring-1 ring-linha">
         <div role="tablist" aria-label="Prévia" className="mb-4 inline-flex rounded-full bg-superficie-2 p-1">
-          {telas.map((t) => (
-            <button key={t.id} type="button" role="tab" aria-selected={tela === t.id} onClick={() => setTela(t.id)} className={`min-h-10 rounded-full px-4 text-[15px] font-semibold ${tela === t.id ? 'bg-superficie shadow-sm ring-1 ring-linha' : 'text-suave'}`}>
-              {t.nome}
+          {TELAS.map((t) => (
+            <button key={t} type="button" role="tab" aria-selected={tela === t} onClick={() => setTela(t)} className={`min-h-10 rounded-full px-4 text-[15px] font-semibold ${tela === t ? 'bg-superficie shadow-sm ring-1 ring-linha' : 'text-suave'}`}>
+              {NOMES[t]}
             </button>
           ))}
         </div>
         {tela === 'computador'
-          ? <Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={1440} />
-          : <div className="mx-auto max-w-[375px]"><Previa banner={b} urlImagem={urlAtual} posicao={arte ?? undefined} largura={375} /></div>}
+          ? <Previa banner={b} url={urlImagem} novas={novas} tela="computador" />
+          : <div className="mx-auto max-w-[375px]"><Previa banner={b} url={urlImagem} novas={novas} tela="celular" /></div>}
       </section>
 
       <div className="mt-3 grid gap-3 md:mt-4 md:grid-cols-2 md:gap-4">
-        <Bloco titulo="Imagem">
-          <label id="banner-imagem" tabIndex={-1} className={`flex min-h-[88px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed px-4 py-4 text-center ${ec.imagem ? 'border-red-600 bg-red-50' : 'border-linha bg-superficie-2/50'}`}>
-            <span className="inline-flex items-center gap-2 text-[16px] font-semibold"><UploadSimple size={20} /> {urlAtual ? 'Trocar imagem' : 'Enviar imagem'}</span>
-            <span className="text-[13px] text-suave">{BANNER.largura} × {BANNER.altura} px, JPG ou PNG</span>
-            <input type="file" accept="image/*" className="sr-only" onChange={escolherArte} />
-          </label>
-          <Aviso texto={ec.imagem} />
-          {pequena && <p className="mt-1.5 text-[13px] font-medium text-amber-900">Imagem pequena ({arte!.img.naturalWidth} px de largura): pode ficar borrada no computador.</p>}
-          {arte && (sobraLados || sobraAltura) && (
-            <label className={`${ROTULO} mt-3`}>Ajustar o corte
-              <input type="range" min={0} max={100} value={sobraLados ? arte.x : arte.y} onChange={(e) => setArte({ ...arte, ...(sobraLados ? { x: Number(e.target.value) } : { y: Number(e.target.value) }) })} className="mt-2 h-8 w-full accent-[#4a6400]" />
-            </label>
-          )}
-          <div className="mt-3 flex gap-2.5 rounded-xl bg-superficie-2 p-3 text-[13px] leading-snug">
+        <Bloco titulo="Imagens">
+          <div className="space-y-4">{TELAS.map(campoImagem)}</div>
+          <div className="mt-4 flex gap-2.5 rounded-xl bg-superficie-2 p-3 text-[13px] leading-snug">
             <Info size={18} className="mt-px shrink-0" />
             <p>
-              No celular o banner aparece inteiro; no computador, as bordas de cima e de baixo podem ser cortadas.
-              Deixe textos e produtos na faixa central ({BANNER.largura} × {BANNER.faixaSegura} px) e use letras grandes.
+              No computador, telas menores cortam as laterais: deixe textos e produtos na faixa central ({BANNER.computador.faixaSegura} px de largura).
+              No celular a imagem aparece inteira; use letras grandes.
             </p>
           </div>
-          {inicial?.imagem && (
-            <button type="button" onClick={baixar} disabled={baixando} className={`${botaoContorno} mt-3 w-full`}>
-              <DownloadSimple size={20} /> {baixando ? 'Baixando...' : 'Baixar banner atual'}
-            </button>
-          )}
         </Bloco>
 
         <Bloco titulo="Ao tocar no banner">

@@ -1,3 +1,4 @@
+import { BANNER, type TelaBanner } from '../lib/loja';
 // Prepara a foto no próprio aparelho, no padrão do catálogo: 1200×900, JPEG, leve.
 const LARGURA = 1200;
 const ALTURA = 900;
@@ -50,12 +51,13 @@ export async function prepararFoto(img: HTMLImageElement, posX: number, posY: nu
   return paraBase64(blob);
 }
 
-// Banner do início: 2400×1000 (12:5), recortado sem deformar. Um pouco mais pesado que a foto
-// de peça, porque ocupa a largura toda da tela.
-export const MEDIDA_BANNER = { largura: 2400, altura: 1000, limite: 450 * 1024 };
+// Banner do início: computador 3840×840 ou celular 750×464, recortado sem deformar. Mais pesado
+// que a foto de peça, porque ocupa a largura toda da tela.
+const LIMITE_BANNER: Record<TelaBanner, number> = { computador: 600 * 1024, celular: 200 * 1024 };
 
-export async function prepararBanner(img: HTMLImageElement, posX: number, posY: number): Promise<string> {
-  const { largura, altura, limite } = MEDIDA_BANNER;
+export async function prepararBanner(img: HTMLImageElement, posX: number, posY: number, tela: TelaBanner): Promise<string> {
+  const { largura, altura } = BANNER[tela];
+  const limite = LIMITE_BANNER[tela];
   const canvas = document.createElement('canvas');
   canvas.width = largura;
   canvas.height = altura;

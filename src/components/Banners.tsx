@@ -5,9 +5,9 @@ import { bannersVisiveis } from '../lib/loja';
 import { useAlgumPainelAberto, useUI } from '../store/ui';
 import { ALTURA_BANNER, ArteBanner } from './ArteBanner';
 
-const INTERVALO_MS = 6000;
 import { imagemDemo } from '../demo';
 
+const INTERVALO_MS = 6000;
 const urlImagem = (caminho: string) => (import.meta.env.VITE_DEMO && imagemDemo(caminho)) || `${import.meta.env.BASE_URL}${caminho}`;
 
 // Carrossel simples: arrasta com o dedo (scroll-snap) e troca sozinho, parando
@@ -55,14 +55,14 @@ export function Banners() {
       onMouseLeave={() => setPausado(false)}
     >
       <div ref={trilho} onScroll={(e) => setAtual(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))} className="sem-barra flex snap-x snap-mandatory overflow-x-auto">
-        {banners.map((b, i) => <ArteBanner key={b.id} banner={b} urlImagem={urlImagem(b.imagem)} prioridade={i === 0} />)}
+        {banners.map((b, i) => <ArteBanner key={b.id} banner={b} url={urlImagem} prioridade={i === 0} />)}
       </div>
       {total > 1 && (
         <>
           <button type="button" onClick={() => ir((atual + total - 1) % total)} aria-label="Banner anterior" className={`${seta} left-4`}><CaretLeft size={20} /></button>
           <button type="button" onClick={() => ir((atual + 1) % total)} aria-label="Próximo banner" className={`${seta} right-4`}><CaretRight size={20} /></button>
-          <div className="z-20 mt-2 flex justify-center md:absolute md:inset-x-0 md:bottom-2.5 md:mt-0">
-            <div className="flex rounded-full bg-superficie-2 px-1 md:bg-superficie/90">
+          <div className="absolute inset-x-0 bottom-2.5 z-20 flex justify-start pl-4 md:justify-center md:pl-0">
+            <div className="flex rounded-full bg-superficie/90 px-1">
               {banners.map((b, i) => (
                 <button key={b.id} type="button" onClick={() => ir(i)} aria-label={`Ver banner ${i + 1} de ${total}`} aria-current={i === atual} className="grid size-7 place-items-center">
                   <span className={`size-2 rounded-full transition-colors ${i === atual ? 'bg-texto' : 'bg-texto/25'}`} />

@@ -216,9 +216,9 @@ describe('abas de Natal e Brindes', () => {
   });
 
   it('banner só aparece ligado, com imagem e com peças no destino', () => {
-    const b = (destino: string, extra = {}) => ({ id: destino, ativo: true, titulo: 'T', texto: '', botao: 'B', destino, fundo: '#17492f', imagem: 'x.jpg', forma: 'arco' as const, ...extra });
+    const b = (destino: string, extra = {}) => ({ id: destino, ativo: true, destino, imagem: 'x.jpg', imagemCelular: 'y.jpg', ...extra });
     const categorias = [cat('Natal'), cat('Brindes'), { nome: 'Vazia', produtos: [] }];
-    const lista = [b('#categoria/Natal'), b('#categoria/Cantinho%20da%20F%C3%A9'), b('#categoria/Vazia'), b('#brindes'), b('#produtos', { ativo: false }), b('#produtos', { imagem: '' })];
+    const lista = [b('#categoria/Natal'), b('#categoria/Cantinho%20da%20F%C3%A9'), b('#categoria/Vazia'), b('#brindes'), b('#produtos', { ativo: false }), b('#produtos', { imagem: '', imagemCelular: '' })];
     expect(bannersVisiveis(lista, categorias).map((x) => x.destino)).toEqual(['#categoria/Natal', '#brindes']);
   });
 });

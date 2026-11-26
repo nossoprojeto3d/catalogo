@@ -1,25 +1,37 @@
 // Banners e configurações da loja: ficam em public/catalogo.json (chaves `banners` e `loja`)
 // e são editados pelo painel. Sem rede e sem tela: dá para testar sozinho.
 
-// Banner do início: uma imagem pronta (feita numa IA, com o texto dentro), que leva para uma página.
+// Banner do início: duas imagens prontas (computador e celular, com o texto dentro), que levam para uma página.
 export type Banner = {
   id: string;
   ativo: boolean;
   // '#produtos', '#brindes' ou '#categoria/<nome>'.
   destino: string;
-  // Caminho dentro do site: 'banners/<id>-<versão>.jpg'.
+  // Caminhos dentro do site: 'banners/<id>-pc-<versão>.jpg' e 'banners/<id>-cel-<versão>.jpg'.
   imagem: string;
+  imagemCelular: string;
   // O que a pessoa pediu para a IA (guardado para o prompt da próxima vez).
   observacoes?: string;
 };
 
-// Medidas da imagem do banner. No celular aparece inteira (proporção 12:5); no computador a
-// altura para em alturaMaximaTela e as bordas de cima e de baixo são cortadas, sem passar da faixa segura.
-export const BANNER = { largura: 2400, altura: 1000, faixaSegura: 700, alturaMaximaTela: 420 };
+// Medidas das imagens (o dobro do tamanho na tela, para ficar nítido). As mesmas do banner de antes:
+// - computador: 1920×420 na tela; telas mais estreitas cortam as laterais, mas a faixa central de
+//   1240 px (2480 na imagem) aparece sempre (abaixo de 1240 px de largura o banner fica mais baixo);
+// - celular (abaixo de 768 px): 375×232, aparece inteira e cresce junto com a largura.
+export type TelaBanner = 'computador' | 'celular';
+export const BANNER = {
+  computador: { largura: 3840, altura: 840, faixaSegura: 2480 },
+  celular: { largura: 750, altura: 464 },
+  quebra: 768,
+};
 
 // Altura do banner numa tela de `largura` px (a mesma conta da classe ALTURA_BANNER).
 export const alturaDoBanner = (largura: number) =>
-  Math.max(Math.min((largura * BANNER.altura) / BANNER.largura, BANNER.alturaMaximaTela), (largura * BANNER.faixaSegura) / BANNER.largura);
+  largura < BANNER.quebra ? (largura * 232) / 375 : Math.min(420, (largura * 420) / 1240);
+
+// Imagem que aparece em cada tela; sem a do celular, vale a do computador (e vice-versa).
+export const imagemDoBanner = (b: Pick<Banner, 'imagem' | 'imagemCelular'>, tela: TelaBanner) =>
+  (tela === 'celular' ? b.imagemCelular || b.imagem : b.imagem || b.imagemCelular) ?? '';
 
 // Aviso de promoção no topo de uma categoria (o antigo Kit de Natal). É só aviso: o desconto é dado no WhatsApp.
 export type Aviso = {
@@ -136,7 +148,7 @@ export function destinoDisponivel(destino: string, categorias: CategoriaComPecas
 
 // No ar: ligado, com imagem e com destino que tem peças (categoria vazia não aparece no site).
 export function bannersVisiveis(banners: Banner[] | undefined, categorias: CategoriaComPecas[]): Banner[] {
-  return (banners ?? []).filter((b) => b.ativo && b.imagem && destinoDisponivel(b.destino, categorias));
+  return (banners ?? []).filter((b) => b.ativo && (b.imagem || b.imagemCelular) && destinoDisponivel(b.destino, categorias));
 }
 
 export function nomeDoDestino(destino: string): string {

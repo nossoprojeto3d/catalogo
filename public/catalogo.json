@@ -1135,19 +1135,22 @@
       "id": "natal",
       "ativo": true,
       "destino": "#categoria/Natal",
-      "imagem": "banners/natal-mwwjfkd2.jpg"
+      "imagem": "banners/natal-pc-mwx2h9d7.jpg",
+      "imagemCelular": "banners/natal-cel-mwx2h9d7.jpg"
     },
     {
       "id": "fe",
       "ativo": true,
       "destino": "#categoria/Cantinho%20da%20F%C3%A9",
-      "imagem": "banners/fe-mwwjfkd2.jpg"
+      "imagem": "banners/fe-pc-mwx2h9d7.jpg",
+      "imagemCelular": "banners/fe-cel-mwx2h9d7.jpg"
     },
     {
       "id": "criancada",
       "ativo": true,
       "destino": "#categoria/Kids",
-      "imagem": "banners/criancada-mwwjfkd2.jpg"
+      "imagem": "banners/criancada-pc-mwx2h9d7.jpg",
+      "imagemCelular": "banners/criancada-cel-mwx2h9d7.jpg"
     }
   ],
   "loja": {
