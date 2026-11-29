@@ -16,8 +16,8 @@ function Cartao({ titulo, texto, children }: { titulo: string; texto?: string; c
   );
 }
 
-export function Configurar({ pronto }: { pronto: (token: string, nome: string) => void }) {
-  const [nome, setNome] = useState('');
+export function Configurar({ pronto, nomeInicial = '' }: { pronto: (token: string, nome: string) => void; nomeInicial?: string }) {
+  const [nome, setNome] = useState(nomeInicial);
   const [chave, setChave] = useState('');
   const [senha, setSenha] = useState('');
   const [repetir, setRepetir] = useState('');

@@ -14,6 +14,9 @@ import { tipoDaImagem } from '../demo';
 import { imagemDemo } from '../demo';
 import { nomeGuardado } from './chaveLocal';
 import { Configurar, Desbloquear } from './Acesso';
+import { AvisoPedidos, Sino, TelaCadastros, useCadastros } from './Cadastros';
+import { primeiroNome } from './nuvem';
+import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
 import { ErroPainel, gravar, lerDados, RAMO, type Dados } from './github';
 import { FILTROS_INICIAIS, Lista, type FiltrosLista } from './Lista';
@@ -28,7 +31,7 @@ const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU, MSG_MARCA_MUDOU
 
 type Fase = 'configurar' | 'senha' | 'pronto';
 type Aba = 'pecas' | 'banners' | 'loja' | 'identidade';
-type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null };
+type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null } | { tipo: 'cadastros' };
 
 const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
   { valor: 'pecas', nome: 'Peças', icone: <Package size={18} /> },
@@ -37,7 +40,8 @@ const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
   { valor: 'identidade', nome: 'Identidade', icone: <Palette size={18} /> },
 ];
 
-export function Painel() {
+// `conta` vem do Portao (login Google aprovado). Na demonstração não há conta.
+export function Painel({ conta }: { conta?: Conta }) {
   const [fase, setFase] = useState<Fase>(() => (nomeGuardado() ? 'senha' : 'configurar'));
   // A chave aberta fica só na memória: recarregar a página pede a senha de novo.
   const token = useRef('');
@@ -55,6 +59,7 @@ export function Painel() {
   const alterado = useRef(false);
 
   const avisarAlterado = useCallback((v: boolean) => { alterado.current = v; }, []);
+  const cadastros = useCadastros(!!conta?.membro.admin);
 
   // Regras de combos e brindes da ficha seguem a loja do arquivo aberto.
   useEffect(() => { if (dados) definirLoja(dados.arquivo.loja); }, [dados]);
@@ -99,10 +104,12 @@ export function Painel() {
     void carregar();
   };
 
+  // Tranca a chave e sai da conta Google; a entrada volta a pedir o login.
   const sair = () => {
     token.current = '';
     setDados(null);
     setFase('senha');
+    void conta?.sair();
   };
 
   // O "voltar" do celular fecha a ficha em vez de sair do painel.
@@ -128,6 +135,13 @@ export function Painel() {
   };
   const abrir = (codigo: string | null) => abrirTela({ tipo: 'ficha', codigo });
   const abrirBanner = (id: string | null) => abrirTela({ tipo: 'banner', id });
+  const abrirCadastros = () => {
+    if (tela.tipo === 'cadastros') return;
+    if (tela.tipo !== 'lista' && alterado.current && !confirm('Sair sem salvar as alterações?')) return;
+    if (tela.tipo === 'lista') abrirTela({ tipo: 'cadastros' });
+    else { alterado.current = false; setTela({ tipo: 'cadastros' }); scrollTo(0, 0); }
+    void cadastros.recarregar();
+  };
 
   useEffect(() => {
     if (tela.tipo === 'lista') scrollTo(0, rolagemDaLista.current);
@@ -314,15 +328,31 @@ export function Painel() {
     void carregar();
   };
 
-  if (fase === 'configurar') return <Moldura><Configurar pronto={entrar} /></Moldura>;
-  if (fase === 'senha') return <Moldura><Desbloquear pronto={entrar} reconfigurar={() => setFase('configurar')} /></Moldura>;
+  const sino = conta?.membro.admin ? <Sino pendentes={cadastros.pendentes.length} abrir={abrirCadastros} /> : undefined;
+  // Antes de destrancar a chave, o administrador já pode aprovar cadastros pelo sino.
+  if (fase !== 'pronto') {
+    const sairDaConta = conta ? () => void conta.sair() : undefined;
+    return (
+      <Moldura sair={sairDaConta} sino={sino}>
+        {tela.tipo === 'cadastros' ? <TelaCadastros cadastros={cadastros} voltar={fecharFicha} />
+          : fase === 'configurar' ? <Configurar pronto={entrar} nomeInicial={conta ? primeiroNome(conta.membro) : ''} />
+          : <Desbloquear pronto={entrar} reconfigurar={() => setFase('configurar')} />}
+      </Moldura>
+    );
+  }
 
   const emEdicao = tela.tipo === 'ficha' && dados ? (tela.codigo ? acharPeca(dados.arquivo, tela.codigo) : null) : null;
   const bannerEmEdicao = tela.tipo === 'banner' && dados && tela.id ? dados.arquivo.banners?.find((b) => b.id === tela.id) ?? null : null;
 
   return (
-    <Moldura sair={sair} temAlteracao={() => alterado.current} logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
-      {erroCarga && !dados ? (
+    <Moldura
+      sair={sair}
+      temAlteracao={() => alterado.current}
+      sino={sino}
+      logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
+      {tela.tipo === 'cadastros' ? (
+        <TelaCadastros cadastros={cadastros} voltar={fecharFicha} />
+      ) : erroCarga && !dados ? (
         <main className="mx-auto max-w-md px-4 py-12 text-center">
           <p role="alert" className="text-[15px] text-suave">{erroCarga}</p>
           <Botao className="mt-5" onClick={() => void carregar()}>Tentar de novo</Botao>
@@ -340,6 +370,7 @@ export function Painel() {
               ))}
             </div>
           </nav>
+          {aba === 'pecas' && <AvisoPedidos pendentes={cadastros.pendentes} mudar={cadastros.mudar} verTodos={abrirCadastros} />}
           {aba === 'pecas' && <Lista nome={nome} arquivo={dados.arquivo} urlFoto={urlFoto} abrir={abrir} atualizar={() => void carregar()} atualizando={atualizando} filtros={filtros} mudarFiltros={setFiltros} />}
           {aba === 'banners' && <ListaBanners arquivo={dados.arquivo} foto={urlFoto} abrir={abrirBanner} mover={mudarOrdem} />}
           {aba === 'identidade' && <IdentidadePainel key={dados.shaCommit} arquivo={dados.arquivo} urlImagem={urlImagem} salvar={salvarMarca} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
@@ -374,7 +405,7 @@ export function Painel() {
   );
 }
 
-function Moldura({ sair, temAlteracao, logo, children }: { sair?: () => void; temAlteracao?: () => boolean; logo?: DesenhoLogo; children: React.ReactNode }) {
+function Moldura({ sair, temAlteracao, logo, sino, children }: { sair?: () => void; temAlteracao?: () => boolean; logo?: DesenhoLogo; sino?: React.ReactNode; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-fundo text-texto">
       <header className="bg-barra text-sobre-barra">
@@ -391,6 +422,7 @@ function Moldura({ sair, temAlteracao, logo, children }: { sair?: () => void; te
           >
             <ArrowLeft size={20} /> Catálogo
           </a>
+          {sino}
           {sair && (
             <button type="button" onClick={sair} className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-medium">
               <SignOut size={20} /> Sair
