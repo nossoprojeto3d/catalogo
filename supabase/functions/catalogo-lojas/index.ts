@@ -1,6 +1,10 @@
-// Cria uma loja nova (só o administrador): gera o repositório de dados a partir de
-// nossoprojeto3d/catalogo-modelo, liga o GitHub Pages, grava nome e WhatsApp e cadastra o
-// Gmail do dono. O site fica em https://nossoprojeto3d.com.br/<slug>/ em 1 a 2 minutos.
+// Lojas do catálogo (só o administrador). Ações (campo `acao`):
+// - criar (padrão): gera o repositório de dados a partir de nossoprojeto3d/catalogo-modelo, liga o
+//   GitHub Pages, grava nome e WhatsApp e cadastra o Gmail do dono. Site no ar em 1 a 2 minutos.
+// - bloquear / desbloquear: marca `bloqueio` no catalogo.json da loja (o site mostra o aviso e
+//   não deixa ver o catálogo) e em catalogo_lojas (o dono perde o painel).
+// - apagar: apaga o repositório (o site sai do ar), a loja e o cadastro do dono. Pede `confirmacao` = slug.
+// A loja da Nosso Projeto (`catalogo`) nunca é bloqueada nem apagada por aqui.
 // Usa o segredo GITHUB_TOKEN (precisa de Administration, Contents e Pages em todos os repositórios).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
@@ -40,11 +44,13 @@ Deno.serve(async (req) => {
   const { data: usuario } = await admin.auth.getUser(jwt);
   if (!usuario?.user) return falhar('Sessão encerrada. Entre de novo.', 401);
   const { data: eu } = await admin.from('catalogo_membros').select('situacao, admin').eq('user_id', usuario.user.id).maybeSingle();
-  if (eu?.situacao !== 'aprovado' || !eu.admin) return falhar('Só o administrador cria lojas.', 403);
+  if (eu?.situacao !== 'aprovado' || !eu.admin) return falhar('Só o administrador mexe nas lojas.', 403);
 
   // Dados da loja.
-  let pedido: { nome?: string; slug?: string; email?: string; whatsapp?: string; instagram?: string };
+  let pedido: { acao?: string; confirmacao?: string; nome?: string; slug?: string; email?: string; whatsapp?: string; instagram?: string };
   try { pedido = await req.json(); } catch { return falhar('Pedido inválido.'); }
+  const acao = pedido.acao ?? 'criar';
+  if (acao !== 'criar') return await mudarLoja(acao, pedido, admin, falhar, responder);
   const nome = (pedido.nome ?? '').trim().slice(0, 40);
   const slug = (pedido.slug ?? '').trim().toLowerCase();
   const email = (pedido.email ?? '').trim().toLowerCase();
@@ -60,18 +66,7 @@ Deno.serve(async (req) => {
 
   const token = Deno.env.get('GITHUB_TOKEN');
   if (!token) return falhar('A chave do GitHub não está configurada.', 503);
-  const github = (caminho: string, metodo = 'GET', corpo?: unknown) =>
-    fetch(`https://api.github.com${caminho}`, {
-      method: metodo,
-      headers: {
-        Accept: 'application/vnd.github+json',
-        Authorization: `Bearer ${token}`,
-        'X-GitHub-Api-Version': '2022-11-28',
-        'User-Agent': 'painel-catalogo',
-        ...(corpo ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: corpo ? JSON.stringify(corpo) : undefined,
-    });
+  const github = chamarGithub(token);
   const repo = `${DONO}/${slug}`;
 
   // 1. Repositório a partir do modelo.
@@ -111,3 +106,64 @@ Deno.serve(async (req) => {
 
   return responder({ slug, site: `https://nossoprojeto3d.com.br/${slug}/`, painel: `https://nossoprojeto3d.com.br/${slug}/painel/` });
 });
+
+type Falhar = (mensagem: string, status?: number) => Response;
+type Responder = (dados: unknown, status?: number) => Response;
+
+const LOJA_DA_CASA = 'catalogo';
+
+function chamarGithub(token: string) {
+  return (caminho: string, metodo = 'GET', corpo?: unknown) =>
+    fetch(`https://api.github.com${caminho}`, {
+      method: metodo,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'painel-catalogo',
+        ...(corpo ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: corpo ? JSON.stringify(corpo) : undefined,
+    });
+}
+
+// Bloquear, desbloquear ou apagar uma loja que já existe.
+// deno-lint-ignore no-explicit-any
+async function mudarLoja(acao: string, pedido: { slug?: string; confirmacao?: string }, admin: any, falhar: Falhar, responder: Responder) {
+  if (!['bloquear', 'desbloquear', 'apagar'].includes(acao)) return falhar('Ação desconhecida.');
+  const slug = (pedido.slug ?? '').trim().toLowerCase();
+  if (slug === LOJA_DA_CASA) return falhar('A loja da Nosso Projeto 3D não pode ser bloqueada nem apagada.');
+  const { data: loja } = await admin.from('catalogo_lojas').select('slug, nome, repo, dono_id, bloqueada').eq('slug', slug).maybeSingle();
+  if (!loja) return falhar('Loja não encontrada.', 404);
+
+  const token = Deno.env.get('GITHUB_TOKEN');
+  if (!token) return falhar('A chave do GitHub não está configurada.', 503);
+  const github = chamarGithub(token);
+
+  if (acao === 'apagar') {
+    if ((pedido.confirmacao ?? '').trim().toLowerCase() !== slug) return falhar('Para apagar, escreva o endereço da loja exatamente.');
+    const apagado = await github(`/repos/${loja.repo}`, 'DELETE');
+    if (!apagado.ok && apagado.status !== 404) return falhar(`O GitHub não deixou apagar o repositório (${apagado.status}).`, 502);
+    await admin.from('catalogo_lojas').delete().eq('slug', slug);
+    // O cadastro do dono sai junto (nunca o de um administrador).
+    if (loja.dono_id) await admin.from('catalogo_membros').delete().eq('user_id', loja.dono_id).eq('admin', false);
+    return responder({ slug, apagada: true });
+  }
+
+  // Bloquear ou desbloquear: o site lê `bloqueio` do catalogo.json; o painel lê catalogo_lojas.
+  const bloquear = acao === 'bloquear';
+  const r = await github(`/repos/${loja.repo}/contents/public/catalogo.json`);
+  if (!r.ok) return falhar(`Não consegui ler o catálogo da loja (${r.status}).`, 502);
+  const arquivo = await r.json();
+  const dados = JSON.parse(deBase64(arquivo.content));
+  if (bloquear) dados.bloqueio = { ativo: true };
+  else delete dados.bloqueio;
+  const gravado = await github(`/repos/${loja.repo}/contents/public/catalogo.json`, 'PUT', {
+    message: bloquear ? 'Bloquear a loja' : 'Desbloquear a loja',
+    content: paraBase64(`${JSON.stringify(dados, null, 2)}\n`),
+    sha: arquivo.sha,
+  });
+  if (!gravado.ok) return falhar(`Não consegui gravar no catálogo da loja (${gravado.status}).`, 502);
+  await admin.from('catalogo_lojas').update({ bloqueada: bloquear, bloqueada_em: bloquear ? new Date().toISOString() : null }).eq('slug', slug);
+  return responder({ slug, bloqueada: bloquear });
+}

@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { env } from 'node:process';
 import type { Plugin } from 'vite';
-import { categoriasDoArquivo, normalizar, queridinhos, type ArquivoCatalogo } from '../src/lib/catalogo';
+import { arquivoDeLojaBloqueada, categoriasDoArquivo, lojaBloqueada, normalizar, queridinhos, type ArquivoCatalogo } from '../src/lib/catalogo';
 import { listarFotos } from './plugin-fotos';
 import { completarMarca } from '../src/lib/marca';
 
@@ -78,10 +78,13 @@ export function pluginCompartilhar(caminho: string): Plugin {
     generateBundle() {
       const site = env.URL_DO_SITE || `https://nossoprojeto3d.com.br${caminho}`;
       const nomes = nomesDasPecas();
-      const arquivo: ArquivoCatalogo = JSON.parse(readFileSync('public/catalogo.json', 'utf8'));
+      const lido: ArquivoCatalogo = JSON.parse(readFileSync('public/catalogo.json', 'utf8'));
+      // Loja bloqueada: nada de produto sai no site (listas vazias, sem páginas de compartilhar).
+      const bloqueada = lojaBloqueada(lido);
+      const arquivo = bloqueada ? arquivoDeLojaBloqueada(lido) : lido;
       this.emitFile({ type: 'asset', fileName: 'queridinhos.json', source: JSON.stringify(listaDeQueridinhos(arquivo, listarFotos())) });
       this.emitFile({ type: 'asset', fileName: 'brindes.json', source: JSON.stringify(listaDeBrindes(arquivo, listarFotos())) });
-      for (const foto of listarFotos()) {
+      for (const foto of bloqueada ? [] : listarFotos()) {
         const codigo = foto.split('/').pop()!.replace(/\.[^.]+$/, '');
         this.emitFile({
           type: 'asset',

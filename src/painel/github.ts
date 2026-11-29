@@ -46,7 +46,11 @@ async function chamar<T>(caminho: string, opcoes?: { metodo?: string; corpo?: un
   }
   if (resposta.ok) return resposta.json() as Promise<T>;
   if (resposta.status === 401) throw new ErroPainel('acesso', 'O seu acesso ao painel foi retirado ou a sessão terminou. Entre de novo.');
-  if (resposta.status === 403) throw new ErroPainel('acesso', 'Esta conta não tem acesso a esta loja.');
+  if (resposta.status === 403) {
+    const motivo = await resposta.json().then((j) => j?.painel).catch(() => null);
+    if (motivo === 'bloqueada') throw new ErroPainel('acesso', 'Esta loja foi bloqueada. Para liberar, fale com a Nosso Projeto 3D.');
+    throw new ErroPainel('acesso', 'Esta conta não tem acesso a esta loja.');
+  }
   if (resposta.status === 502 || resposta.status === 503) throw new ErroPainel('outro', 'A chave do GitHub do painel venceu ou não foi configurada. Avise o administrador.');
   if (resposta.status === 404) throw new ErroPainel('outro', `Não encontrei o catálogo na versão ${RAMO} do GitHub.`);
   if (resposta.status === 409 || resposta.status === 422) throw new ErroPainel('conflito', 'O catálogo mudou enquanto você salvava. Toque em Salvar de novo.');

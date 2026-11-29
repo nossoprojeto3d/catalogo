@@ -81,7 +81,7 @@ export function Portao() {
           <BotaoSair sair={sair} />
         </>
       )}
-      {estado.tipo === 'membro' && <Aguardando membro={estado.membro} outraLoja={estado.membro.situacao === 'aprovado'} conferir={() => void conferir()} sair={sair} />}
+      {estado.tipo === 'membro' && <Aguardando membro={estado.membro} outraLoja={estado.membro.situacao === 'aprovado' && !estado.bloqueada} bloqueada={!!estado.bloqueada} conferir={() => void conferir()} sair={sair} />}
     </Entrada>
   );
 }
@@ -161,8 +161,18 @@ function Entrar({ erro, falhar }: { erro?: string; falhar: (erro: string) => voi
   );
 }
 
-// Pendente, recusado ou aprovado em outra loja (cada loja tem um só dono).
-function Aguardando({ membro, outraLoja, conferir, sair }: { membro: Membro; outraLoja: boolean; conferir: () => void; sair: () => Promise<void> }) {
+// Pendente, recusado, loja bloqueada ou aprovado em outra loja (cada loja tem um só dono).
+function Aguardando({ membro, outraLoja, bloqueada, conferir, sair }: { membro: Membro; outraLoja: boolean; bloqueada: boolean; conferir: () => void; sair: () => Promise<void> }) {
+  if (bloqueada) {
+    return (
+      <>
+        <h1 className="titulo mt-2 text-[26px]">Loja bloqueada</h1>
+        <p className="mt-2 text-[15px] leading-relaxed text-suave">O painel e o catálogo desta loja estão bloqueados. Para liberar, fale com a Nosso Projeto 3D. Assim que for liberado, é só entrar de novo.</p>
+        <BotaoGrande onClick={conferir} icone={<ArrowsClockwise size={20} />}>Já foi liberado</BotaoGrande>
+        <BotaoSair sair={sair} />
+      </>
+    );
+  }
   const recusado = membro.situacao === 'recusado' || outraLoja;
   return (
     <>

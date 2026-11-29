@@ -1,7 +1,8 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { env } from 'node:process';
 import type { Plugin } from 'vite';
-import type { ArquivoCatalogo } from '../src/lib/catalogo';
+import { arquivoDeLojaBloqueada, lojaBloqueada, type ArquivoCatalogo } from '../src/lib/catalogo';
 import { completarMarca } from '../src/lib/marca';
 
 // O mesmo código monta o site de cada loja. O HTML sai com o nome, o endereço e o
@@ -40,8 +41,15 @@ export function trocarLoja(html: string, { nome, site, whatsapp }: { nome: strin
 }
 
 export function pluginLoja(caminho: string): Plugin {
+  let saida = 'dist';
   return {
     name: 'np3d-loja',
+    configResolved(config) { saida = config.build.outDir; },
+    // Loja bloqueada: o catalogo.json publicado sai sem produtos (o original fica no repositório).
+    closeBundle() {
+      const arquivo: ArquivoCatalogo = JSON.parse(readFileSync('public/catalogo.json', 'utf8'));
+      if (lojaBloqueada(arquivo)) writeFileSync(join(saida, 'catalogo.json'), JSON.stringify(arquivoDeLojaBloqueada(arquivo)));
+    },
     transformIndexHtml(html) {
       const arquivo: ArquivoCatalogo = JSON.parse(readFileSync('public/catalogo.json', 'utf8'));
       const site = env.URL_DO_SITE || `https://nossoprojeto3d.com.br${caminho}`;

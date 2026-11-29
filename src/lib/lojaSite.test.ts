@@ -37,3 +37,14 @@ describe('loja nova não herda a Nosso Projeto', () => {
     expect(antiga.antesDePedir).toBe(ANTES_DE_PEDIR_PADRAO);
   });
 });
+
+describe('loja bloqueada', () => {
+  it('publica só a marca, sem produtos nem banners', async () => {
+    const { arquivoDeLojaBloqueada, lojaBloqueada } = await import('./catalogo');
+    const arquivo = { categorias: [{ nome: 'Produtos', produtos: [] }], banners: [], marca: { nome: 'Lucca' }, loja: { whatsapp: '5511987654321' }, bloqueio: { ativo: true } };
+    expect(lojaBloqueada(arquivo)).toBe(true);
+    expect(lojaBloqueada({ bloqueio: { ativo: false } })).toBe(false);
+    expect(lojaBloqueada({})).toBe(false);
+    expect(arquivoDeLojaBloqueada(arquivo)).toEqual({ categorias: [], banners: [], marca: { nome: 'Lucca' }, bloqueio: { ativo: true } });
+  });
+});

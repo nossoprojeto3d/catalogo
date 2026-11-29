@@ -174,7 +174,13 @@ export function buscar(categorias: Categoria[], termo: string): Produto[] {
 /* ---------- Arquivo do catálogo (public/catalogo.json, editado pelo painel) ---------- */
 
 export type Peca = Omit<Produto, 'categoria'>;
-export type ArquivoCatalogo = { categorias: { nome: string; produtos: Peca[] }[]; banners?: Banner[]; loja?: Partial<Loja>; marca?: Partial<Marca> };
+// `bloqueio`: gravado pelo administrador (função catalogo-lojas) quando a loja é bloqueada.
+export type ArquivoCatalogo = { categorias: { nome: string; produtos: Peca[] }[]; banners?: Banner[]; loja?: Partial<Loja>; marca?: Partial<Marca>; bloqueio?: { ativo?: boolean } };
+export const lojaBloqueada = (arquivo: Pick<ArquivoCatalogo, 'bloqueio'>) => arquivo.bloqueio?.ativo === true;
+
+// O que o site de uma loja bloqueada publica: só a marca, sem produtos nem banners. Os dados
+// continuam no repositório da loja e voltam ao desbloquear.
+export const arquivoDeLojaBloqueada = (arquivo: ArquivoCatalogo): ArquivoCatalogo => ({ categorias: [], banners: [], marca: arquivo.marca, bloqueio: { ativo: true } });
 export type CatalogoCarregado = { categorias: Categoria[]; banners: Banner[] };
 
 export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {

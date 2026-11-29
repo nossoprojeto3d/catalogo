@@ -52,7 +52,7 @@ Deno.serve(async (req) => {
   const eu = usuario.user.id;
   const [{ data: membro }, { data: loja }] = await Promise.all([
     admin.from('catalogo_membros').select('situacao, admin').eq('user_id', eu).maybeSingle(),
-    admin.from('catalogo_lojas').select('repo, dono_id').eq('slug', pedido.loja ?? 'catalogo').maybeSingle(),
+    admin.from('catalogo_lojas').select('repo, dono_id, bloqueada').eq('slug', pedido.loja ?? 'catalogo').maybeSingle(),
   ]);
   if (membro?.situacao !== 'aprovado') {
     console.warn('conta não aprovada:', membro?.situacao ?? 'sem cadastro');
@@ -60,6 +60,8 @@ Deno.serve(async (req) => {
   }
   if (!loja || !loja.repo.startsWith(CONTA)) return responder({ painel: 'loja' }, 404);
   if (!membro.admin && loja.dono_id !== eu) return responder({ painel: 'loja' }, 403);
+  // Loja bloqueada (ex.: falta de pagamento): o dono não lê nem grava; o administrador sim.
+  if (!membro.admin && loja.bloqueada) return responder({ painel: 'bloqueada' }, 403);
 
   // 3. Só as chamadas do painel.
   const metodo = pedido.metodo ?? 'GET';

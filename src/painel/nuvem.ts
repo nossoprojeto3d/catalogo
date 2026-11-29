@@ -39,7 +39,8 @@ export async function entrarComGoogle() {
 
 export const sairDaConta = async () => { await nuvem.auth.signOut(); };
 
-export type Entrada = { membro: Membro; pode: boolean };
+// `bloqueada`: a loja deste dono foi bloqueada pelo administrador (ex.: falta de pagamento).
+export type Entrada = { membro: Membro; pode: boolean; bloqueada?: boolean };
 
 // Na primeira entrada cria o pedido (fica pendente). Se o Gmail é o dono cadastrado de uma
 // loja, o banco já aprova e liga a conta à loja. `pode`: abre o painel desta loja.
@@ -66,7 +67,7 @@ export const primeiroNome = (m: Pick<Membro, 'nome' | 'email'>) => m.nome.trim()
 
 /* ---------- lojas (só o administrador) ---------- */
 
-export type Loja = { slug: string; nome: string; repo: string; dono_email: string; dono_id: string | null; criada_em: string };
+export type Loja = { slug: string; nome: string; repo: string; dono_email: string; dono_id: string | null; criada_em: string; bloqueada: boolean; bloqueada_em: string | null };
 export type LojaNova = { nome: string; slug: string; email: string; whatsapp: string; instagram: string };
 export type LojaCriada = { slug: string; site: string; painel: string };
 
@@ -82,13 +83,25 @@ export async function listarLojas(): Promise<Loja[]> {
   return data as Loja[];
 }
 
-// Cria o repositório, liga o site e cadastra o dono (função catalogo-lojas). Leva de 10 a 40 segundos.
-export async function criarLoja(loja: LojaNova): Promise<LojaCriada> {
-  const { data, error } = await nuvem.functions.invoke('catalogo-lojas', { body: loja });
+// Chama a função catalogo-lojas e devolve a mensagem de erro dela, em português.
+async function chamarLojas<T>(corpo: Record<string, unknown>, erroPadrao: string): Promise<T> {
+  const { data, error } = await nuvem.functions.invoke('catalogo-lojas', { body: corpo });
   if (error) {
     const resposta = (error as { context?: Response }).context;
-    const corpo = resposta ? await resposta.json().catch(() => null) : null;
-    throw new Error(corpo?.erro ?? 'Não foi possível criar a loja. Verifique a internet e tente de novo.');
+    const json = resposta ? await resposta.json().catch(() => null) : null;
+    throw new Error(json?.erro ?? erroPadrao);
   }
-  return data as LojaCriada;
+  return data as T;
 }
+
+// Cria o repositório, liga o site e cadastra o dono. Leva de 10 a 40 segundos.
+export const criarLoja = (loja: LojaNova) =>
+  chamarLojas<LojaCriada>(loja, 'Não foi possível criar a loja. Verifique a internet e tente de novo.');
+
+// Bloqueia (site mostra o aviso, dono perde o painel) ou desbloqueia. O site muda em 1 a 2 minutos.
+export const bloquearLoja = (slug: string, bloquear: boolean) =>
+  chamarLojas<{ slug: string; bloqueada: boolean }>({ acao: bloquear ? 'bloquear' : 'desbloquear', slug }, 'Não foi possível mudar o bloqueio. Tente de novo.');
+
+// Apaga o site, os dados e o cadastro do dono. Não tem volta. `confirmacao` = endereço da loja.
+export const apagarLoja = (slug: string, confirmacao: string) =>
+  chamarLojas<{ slug: string; apagada: boolean }>({ acao: 'apagar', slug, confirmacao }, 'Não foi possível apagar a loja. Tente de novo.');
