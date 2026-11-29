@@ -1,3 +1,4 @@
+import { ANTES_DE_PEDIR_PADRAO, loja } from '../lib/loja';
 import { ArrowLeft, BellRinging, CaretRight, Info, ShareNetwork, ShoppingBag, X } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +12,6 @@ import { linkWhatsapp, mensagemAviseMe, mensagemPedido } from '../lib/whatsapp';
 import { useDesktop } from '../hooks/useTela';
 import { useLista } from '../store/lista';
 import { useUI } from '../store/ui';
-import { ITENS_ANTES_DE_PEDIR } from './AntesDePedir';
 import { Botao, BotaoIcone, BotaoLink, IconeWhats } from './Botoes';
 import { Preco } from './CardProduto';
 import { SeletorCor, SeletorQuantidade, SeletorVersao, useEscolha } from './Escolhas';
@@ -47,11 +47,13 @@ function Parecidos({ produto }: { produto: Produto }) {
 function InformacoesDoProduto() {
   const [aberta, setAberta] = useState(false);
   const desktop = useDesktop();
+  const itens = loja().antesDePedir;
+  if (!itens.length) return null;
   return (
     <>
       <button type="button" onClick={() => setAberta(true)} className="mt-3 flex min-h-11 w-full items-center gap-2.5 text-left text-[15px] font-medium">
         <Info size={20} className="shrink-0 text-suave" />
-        Garantia, cuidados e cores
+        {itens === ANTES_DE_PEDIR_PADRAO ? 'Garantia, cuidados e cores' : 'Antes de pedir'}
         <CaretRight size={18} className="ml-auto shrink-0 text-suave" />
       </button>
       <Drawer.Root open={aberta} onOpenChange={setAberta} direction={desktop ? 'right' : 'bottom'}>
@@ -64,7 +66,7 @@ function InformacoesDoProduto() {
               <BotaoIcone onClick={() => setAberta(false)} aria-label="Fechar" className="-mr-2"><X size={22} /></BotaoIcone>
             </div>
             <div className="overflow-y-auto overscroll-contain px-5 pb-[max(20px,env(safe-area-inset-bottom))]">
-              {ITENS_ANTES_DE_PEDIR.map((item) => (
+              {itens.map((item) => (
                 <div key={item.titulo} className="border-t border-linha py-3.5 first:border-t-0">
                   <h3 className="text-[15px] font-semibold">{item.titulo}</h3>
                   <p className="mt-1 text-[14px] leading-relaxed text-suave">{item.texto}</p>

@@ -75,7 +75,32 @@ export type Loja = {
   categoriasBrindes: string[];
   combos: Combo[];
   avisos: Aviso[];
+  // "Antes de pedir" (garantia, cuidados...). Lista vazia: a seção some.
+  antesDePedir: ItemAntesDePedir[];
 };
+
+export type ItemAntesDePedir = { titulo: string; texto: string };
+
+// Política de garantia da Nosso Projeto 3D (texto da versão anterior, só com os travessões
+// trocados por dois-pontos). Não mudar sem combinar. Loja nova traz os próprios itens no catalogo.json.
+export const ANTES_DE_PEDIR_PADRAO: ItemAntesDePedir[] = [
+  {
+    titulo: 'Garantia',
+    texto: 'A garantia é válida exclusivamente para defeitos de fabricação. Não cobre danos decorrentes de quedas, mau uso, alterações, exposição ao calor ou uso inadequado do produto.',
+  },
+  {
+    titulo: 'Cuidados com o produto',
+    texto: 'Evite exposição prolongada a altas temperaturas, calor intenso e sol direto, que podem deformar ou alterar o material.',
+  },
+  {
+    titulo: 'Produtos articulados',
+    texto: 'As articulações são projetadas para movimento. Manuseie com cuidado e não force além do movimento natural da peça, evitando danos.',
+  },
+  {
+    titulo: 'Cores, imagens e acabamento',
+    texto: 'As imagens são referências: cores, tonalidades e efeitos podem variar em relação à peça física, especialmente em filamentos multicoloridos (duo color/tricolor), cuja posição das cores e transições muda a cada impressão. Pequenas marcas de camada, variações de acabamento e medidas aproximadas fazem parte do processo de impressão 3D e não são consideradas defeito: cada peça é única. Consulte a disponibilidade de cores antes de fechar o pedido.',
+  },
+];
 
 export const LOJA_PADRAO: Loja = {
   whatsapp: '5562993152843',
@@ -88,6 +113,7 @@ export const LOJA_PADRAO: Loja = {
   categoriasBrindes: ['Brindes'],
   combos: [{ quantidade: 10, desconto: 5 }, { quantidade: 30, desconto: 10 }, { quantidade: 50, desconto: 15 }],
   avisos: [],
+  antesDePedir: ANTES_DE_PEDIR_PADRAO,
 };
 
 // Arquivo antigo ou campo faltando: vale o padrão, campo por campo.
@@ -103,13 +129,17 @@ export function completarLoja(parcial?: Partial<Loja> | null): Loja {
     ? p.combos.filter((c) => c && c.quantidade > 1).map((c) => ({ quantidade: Math.round(c.quantidade), desconto: Math.max(0, Math.min(90, Number(c.desconto) || 0)) })).sort((a, b) => a.quantidade - b.quantidade)
     : LOJA_PADRAO.combos;
   return {
-    whatsapp: texto(p.whatsapp, LOJA_PADRAO.whatsapp).replace(/\D/g, '') || LOJA_PADRAO.whatsapp,
-    instagram: texto(p.instagram, LOJA_PADRAO.instagram).replace(/^@/, '').trim() || LOJA_PADRAO.instagram,
+    // Campo que existe no arquivo vale como está, mesmo vazio: loja nova nunca herda o contato da Nosso Projeto.
+    whatsapp: texto(p.whatsapp, LOJA_PADRAO.whatsapp).replace(/\D/g, ''),
+    instagram: texto(p.instagram, LOJA_PADRAO.instagram).replace(/^@/, '').trim(),
     portas: { voce: porta(p.portas?.voce, LOJA_PADRAO.portas.voce), brindes: porta(p.portas?.brindes, LOJA_PADRAO.portas.brindes) },
     rodape: { regiao: texto(p.rodape?.regiao, LOJA_PADRAO.rodape.regiao), envio: texto(p.rodape?.envio, LOJA_PADRAO.rodape.envio) },
     categoriasBrindes: Array.isArray(p.categoriasBrindes) ? p.categoriasBrindes.filter((c) => typeof c === 'string') : LOJA_PADRAO.categoriasBrindes,
     combos: combos.length ? combos : LOJA_PADRAO.combos,
     avisos: Array.isArray(p.avisos) ? p.avisos : [],
+    antesDePedir: Array.isArray(p.antesDePedir)
+      ? p.antesDePedir.filter((i) => i && typeof i.titulo === 'string' && i.titulo.trim() && typeof i.texto === 'string').map((i) => ({ titulo: i.titulo, texto: i.texto }))
+      : ANTES_DE_PEDIR_PADRAO,
   };
 }
 

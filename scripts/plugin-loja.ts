@@ -9,6 +9,9 @@ import { completarMarca } from '../src/lib/marca';
 const NOME_ORIGINAL = 'Nosso Projeto 3D';
 const SITE_ORIGINAL = 'https://nossoprojeto3d.com.br/catalogo/';
 const ZAP_ORIGINAL = '(62) 99315-2843';
+// Descrições do index.html que falam de impressão 3D: em outra loja viram texto neutro.
+const DESCRICAO_ORIGINAL = 'Catálogo digital Nosso Projeto 3D. Peças impressas em 3D: escolha, veja o preço e peça direto pelo WhatsApp.';
+const DESCRICAO_OG_ORIGINAL = 'Peças impressas em 3D. Escolha, veja o preço e peça direto pelo WhatsApp.';
 
 const escapar = (texto: string) =>
   texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -23,6 +26,11 @@ export function zapLegivel(numero: string) {
 }
 
 export function trocarLoja(html: string, { nome, site, whatsapp }: { nome: string; site: string; whatsapp: string }) {
+  if (site !== SITE_ORIGINAL) {
+    html = html
+      .replaceAll(DESCRICAO_ORIGINAL, `Catálogo digital ${NOME_ORIGINAL}: escolha, veja o preço e peça direto pelo WhatsApp.`)
+      .replaceAll(DESCRICAO_OG_ORIGINAL, 'Escolha, veja o preço e peça direto pelo WhatsApp.');
+  }
   return html
     .replaceAll(NOME_ORIGINAL, escapar(nome))
     .replaceAll(SITE_ORIGINAL, site)

@@ -26,6 +26,8 @@ const MSG_PECA_MUDOU = 'Outra pessoa alterou esta peça agora há pouco. Recarre
 const MSG_BANNER_MUDOU = 'Outra pessoa alterou este banner agora há pouco. Recarregue para ver a versão nova.';
 const MSG_LOJA_MUDOU = 'Outra pessoa alterou a loja agora há pouco. Recarregue para ver a versão nova.';
 const MSG_MARCA_MUDOU = 'Outra pessoa alterou a identidade agora há pouco. Recarregue para ver a versão nova.';
+// Nome que o modelo de loja (nossoprojeto3d/catalogo-modelo) traz antes do dono configurar.
+const NOME_DO_MODELO = 'Minha Loja';
 const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU, MSG_MARCA_MUDOU];
 
 type Aba = 'pecas' | 'banners' | 'loja' | 'identidade';
@@ -80,11 +82,16 @@ export function Painel({ conta }: { conta?: Conta }) {
     return false;
   }, [conta]);
 
+  const jaAbriu = useRef(false);
   const carregar = useCallback(async () => {
     setAtualizando(true);
     setErroCarga('');
     try {
-      setDados(await lerDados());
+      const lidos = await lerDados();
+      setDados(lidos);
+      // Loja recém-criada (ainda com o nome do modelo): começa pela Identidade, para o dono pôr a marca dele.
+      if (!jaAbriu.current && completarMarca(lidos.arquivo.marca).nome === NOME_DO_MODELO) setAba('identidade');
+      jaAbriu.current = true;
     } catch (falha) {
       if (!tratarAcesso(falha)) setErroCarga(falha instanceof Error ? falha.message : 'Não foi possível abrir o catálogo.');
     } finally {

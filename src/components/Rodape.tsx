@@ -25,9 +25,11 @@ export function Rodape() {
           <a href={linkWhatsapp(MENSAGEM_GERAL)} target="_blank" rel="noopener" data-evento="duvida_whatsapp" data-link="rodape" className="inline-flex min-h-11 items-center gap-2">
             <IconeWhats /> WhatsApp
           </a>
-          <a href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2">
-            <InstagramLogo size={20} /> @{instagram}
-          </a>
+          {instagram && (
+            <a href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2">
+              <InstagramLogo size={20} /> @{instagram}
+            </a>
+          )}
           <a href={`${import.meta.env.BASE_URL}painel/`} rel="nofollow" className="inline-flex min-h-11 items-center text-[13px] font-normal underline-offset-2 hover:underline">
             Área da loja
           </a>

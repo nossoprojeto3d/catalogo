@@ -11,7 +11,7 @@ const ORIGENS = ['https://nossoprojeto3d.com.br', 'https://www.nossoprojeto3d.co
 function cabecalhos(origem: string | null) {
   return {
     'Access-Control-Allow-Origin': origem && ORIGENS.includes(origem) ? origem : ORIGENS[0],
-    'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
   };
@@ -95,7 +95,7 @@ Deno.serve(async (req) => {
 
   const dados = JSON.parse(deBase64(arquivo.content));
   dados.marca = { ...dados.marca, nome };
-  dados.loja = { ...dados.loja, whatsapp, instagram: instagram || slug };
+  dados.loja = { ...dados.loja, whatsapp, instagram };
   const gravado = await github(`/repos/${repo}/contents/public/catalogo.json`, 'PUT', {
     message: `Começar a loja ${nome}`,
     content: paraBase64(`${JSON.stringify(dados, null, 2)}\n`),
