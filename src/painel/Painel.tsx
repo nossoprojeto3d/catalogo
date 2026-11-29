@@ -12,8 +12,6 @@ import { aplicarMarcaNoArquivo, mesmaMarca } from './identidade';
 import { aplicarMarca, completarMarca, desenhoDaLogo, type DesenhoLogo } from '../lib/marca';
 import { tipoDaImagem } from '../demo';
 import { imagemDemo } from '../demo';
-import { nomeGuardado } from './chaveLocal';
-import { Configurar, Desbloquear } from './Acesso';
 import { AvisoPedidos, Sino, TelaCadastros, useCadastros } from './Cadastros';
 import { primeiroNome } from './nuvem';
 import type { Conta } from './Portao';
@@ -29,7 +27,6 @@ const MSG_LOJA_MUDOU = 'Outra pessoa alterou a loja agora há pouco. Recarregue 
 const MSG_MARCA_MUDOU = 'Outra pessoa alterou a identidade agora há pouco. Recarregue para ver a versão nova.';
 const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU, MSG_MARCA_MUDOU];
 
-type Fase = 'configurar' | 'senha' | 'pronto';
 type Aba = 'pecas' | 'banners' | 'loja' | 'identidade';
 type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null } | { tipo: 'cadastros' };
 
@@ -42,10 +39,8 @@ const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
 
 // `conta` vem do Portao (login Google aprovado). Na demonstração não há conta.
 export function Painel({ conta }: { conta?: Conta }) {
-  const [fase, setFase] = useState<Fase>(() => (nomeGuardado() ? 'senha' : 'configurar'));
-  // A chave aberta fica só na memória: recarregar a página pede a senha de novo.
-  const token = useRef('');
-  const [nome, setNome] = useState('');
+  // Nome que assina os commits. A chave do GitHub fica no Supabase (função catalogo-github).
+  const nome = conta ? primeiroNome(conta.membro) : 'Demonstração';
   const [dados, setDados] = useState<Dados | null>(null);
   const [erroCarga, setErroCarga] = useState('');
   const [atualizando, setAtualizando] = useState(false);
@@ -74,43 +69,35 @@ export function Painel({ conta }: { conta?: Conta }) {
     scrollTo(0, 0);
   };
 
-  const tratarChave = useCallback((falha: unknown) => {
-    if (falha instanceof ErroPainel && falha.tipo === 'chave') {
-      token.current = '';
-      setFase('senha');
+  // Acesso retirado ou sessão vencida: avisa e volta para a entrada do Google.
+  const tratarAcesso = useCallback((falha: unknown) => {
+    if (falha instanceof ErroPainel && falha.tipo === 'acesso') {
       toast.error(falha.message);
+      void conta?.sair();
       return true;
     }
     return false;
-  }, []);
+  }, [conta]);
 
   const carregar = useCallback(async () => {
     setAtualizando(true);
     setErroCarga('');
     try {
-      setDados(await lerDados(token.current));
+      setDados(await lerDados());
     } catch (falha) {
-      if (!tratarChave(falha)) setErroCarga(falha instanceof Error ? falha.message : 'Não foi possível abrir o catálogo.');
+      if (!tratarAcesso(falha)) setErroCarga(falha instanceof Error ? falha.message : 'Não foi possível abrir o catálogo.');
     } finally {
       setAtualizando(false);
     }
-  }, [tratarChave]);
+  }, [tratarAcesso]);
 
-  const entrar = (chave: string, quem: string) => {
-    token.current = chave;
-    setNome(quem);
-    setFase('pronto');
-    setTela({ tipo: 'lista' });
-    void carregar();
-  };
+  useEffect(() => { void carregar(); }, [carregar]);
 
-  // Tranca a chave e sai da conta Google; a entrada volta a pedir o login.
-  const sair = () => {
-    token.current = '';
-    setDados(null);
-    setFase('senha');
-    void conta?.sair();
-  };
+  // Sai da conta Google; a entrada volta a pedir o login.
+  const sair = conta ? () => {
+    if (alterado.current && !confirm('Sair sem salvar as alterações?')) return;
+    void conta.sair();
+  } : undefined;
 
   // O "voltar" do celular fecha a ficha em vez de sair do painel.
   useEffect(() => {
@@ -167,7 +154,7 @@ export function Painel({ conta }: { conta?: Conta }) {
   const comVersaoAtual = async (conferir: ((atual: Dados) => string | null) | null, operacao: (atual: Dados) => Promise<Dados>) => {
     for (let tentativa = 0; ; tentativa++) {
       try {
-        const atual = await lerDados(token.current);
+        const atual = await lerDados();
         const mudou = conferir?.(atual);
         if (mudou) throw new ErroPainel('conflito', mudou);
         setDados(await operacao(atual));
@@ -175,7 +162,7 @@ export function Painel({ conta }: { conta?: Conta }) {
       } catch (falha) {
         const corrida = falha instanceof ErroPainel && falha.tipo === 'conflito' && !MUDOU.includes(falha.message);
         if (corrida && tentativa < 2) continue;
-        if (tratarChave(falha)) return;
+        if (tratarAcesso(falha)) return;
         throw falha;
       }
     }
@@ -195,7 +182,7 @@ export function Painel({ conta }: { conta?: Conta }) {
       const nomeFoto = `${codigo.toUpperCase()}.jpg`;
       const fotoAntiga = atual.fotos.get(normalizar(codigo));
       const arquivo = aplicarPeca(atual.arquivo, completa, categoria);
-      const shaCommit = await gravar(token.current, {
+      const shaCommit = await gravar({
         shaBase: atual.shaCommit,
         arquivo,
         mensagem: descreverMudanca(original, { peca: completa, categoria }, !!foto, nome),
@@ -219,7 +206,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     await comVersaoAtual(pecaMudou(original), async (atual) => {
       const arquivo = removerPeca(atual.arquivo, codigo);
       const fotoAntiga = atual.fotos.get(normalizar(codigo));
-      const shaCommit = await gravar(token.current, {
+      const shaCommit = await gravar({
         shaBase: atual.shaCommit,
         arquivo,
         mensagem: `Apagar ${codigo} pelo painel (${nome})`,
@@ -243,7 +230,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     let salvo = false;
     await comVersaoAtual(bannerMudou(original), async (atual) => {
       const arquivo = aplicarBanner(atual.arquivo, banner);
-      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: descreverBanner(original, banner, nome) });
+      const shaCommit = await gravar({ shaBase: atual.shaCommit, arquivo, mensagem: descreverBanner(original, banner, nome) });
       salvo = true;
       return { ...atual, arquivo, shaCommit };
     });
@@ -256,7 +243,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     let apagado = false;
     await comVersaoAtual(bannerMudou(original), async (atual) => {
       const arquivo = removerBanner(atual.arquivo, original.id);
-      const shaCommit = await gravar(token.current, {
+      const shaCommit = await gravar({
         shaBase: atual.shaCommit,
         arquivo,
         mensagem: `Apagar o banner de ${nomeDoDestino(original.destino) || 'sem destino'} pelo painel (${nome})`,
@@ -274,7 +261,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     await comVersaoAtual(null, async (atual) => {
       const arquivo = moverBanner(atual.arquivo, id, direcao);
       if (arquivo === atual.arquivo) return atual;
-      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: `Mudar a ordem dos banners pelo painel (${nome})` });
+      const shaCommit = await gravar({ shaBase: atual.shaCommit, arquivo, mensagem: `Mudar a ordem dos banners pelo painel (${nome})` });
       mudou = true;
       return { ...atual, arquivo, shaCommit };
     });
@@ -299,7 +286,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     let salva = false;
     await comVersaoAtual((atual) => (mesmaLoja(atual.arquivo, { categorias: [], loja: original }) ? null : MSG_LOJA_MUDOU), async (atual) => {
       const arquivo = aplicarLoja(atual.arquivo, loja);
-      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a loja pelo painel (${nome})` });
+      const shaCommit = await gravar({ shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a loja pelo painel (${nome})` });
       salva = true;
       return { ...atual, arquivo, shaCommit };
     });
@@ -313,7 +300,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     let salva = false;
     await comVersaoAtual((atual) => (mesmaMarca(atual.arquivo.marca, original) ? null : MSG_MARCA_MUDOU), async (atual) => {
       const arquivo = aplicarMarcaNoArquivo(atual.arquivo, marca);
-      const shaCommit = await gravar(token.current, { shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a identidade pelo painel (${nome})`, imagens, apagarImagens: apagar });
+      const shaCommit = await gravar({ shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a identidade pelo painel (${nome})`, imagens, apagarImagens: apagar });
       salva = true;
       return { ...atual, arquivo, shaCommit };
     });
@@ -329,17 +316,6 @@ export function Painel({ conta }: { conta?: Conta }) {
   };
 
   const sino = conta?.membro.admin ? <Sino pendentes={cadastros.pendentes.length} abrir={abrirCadastros} /> : undefined;
-  // Antes de destrancar a chave, o administrador já pode aprovar cadastros pelo sino.
-  if (fase !== 'pronto') {
-    const sairDaConta = conta ? () => void conta.sair() : undefined;
-    return (
-      <Moldura sair={sairDaConta} sino={sino}>
-        {tela.tipo === 'cadastros' ? <TelaCadastros cadastros={cadastros} voltar={fecharFicha} />
-          : fase === 'configurar' ? <Configurar pronto={entrar} nomeInicial={conta ? primeiroNome(conta.membro) : ''} />
-          : <Desbloquear pronto={entrar} reconfigurar={() => setFase('configurar')} />}
-      </Moldura>
-    );
-  }
 
   const emEdicao = tela.tipo === 'ficha' && dados ? (tela.codigo ? acharPeca(dados.arquivo, tela.codigo) : null) : null;
   const bannerEmEdicao = tela.tipo === 'banner' && dados && tela.id ? dados.arquivo.banners?.find((b) => b.id === tela.id) ?? null : null;
@@ -433,7 +409,7 @@ function Moldura({ sair, temAlteracao, logo, sino, children }: { sair?: () => vo
       </header>
       {import.meta.env.VITE_DEMO ? (
         <p className="bg-superficie-2 px-4 py-2 text-center text-[13px] font-medium">
-          Demonstração: grava só neste navegador. Qualquer chave serve.{' '}
+          Demonstração: grava só neste navegador.{' '}
           <button type="button" className="min-h-8 font-semibold underline" onClick={() => { void import('../demo').then((d) => { d.limparDemo(); location.reload(); }); }}>Recomeçar</button>
         </p>
       ) : RAMO !== 'main' && <p className="bg-superficie-2 px-4 py-2 text-center text-[13px] font-medium">Modo de teste: salva só na branch teste. O site não muda.</p>}

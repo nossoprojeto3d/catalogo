@@ -6,7 +6,7 @@ import type { ArquivoCatalogo, Peca, Versao } from '../lib/catalogo';
 import { descontoDoCombo, ehCategoriaDeBrindes, listarQuantidades, quantidadesCombo } from '../lib/loja';
 import { corDaBolinha } from '../lib/cores';
 import { paraNumero, textoPreco } from '../lib/preco';
-import { CAMPO, ROTULO } from './Acesso';
+import { CAMPO, ROTULO } from './estilos';
 import { carregarImagem, prepararFoto } from './foto';
 import { ErroPainel } from './github';
 import { errosPorCampo, limparVersoes, menorPreco, normalizarPreco, type ErrosPorCampo, type Localizada } from './pecas';

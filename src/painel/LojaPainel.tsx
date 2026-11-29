@@ -2,7 +2,7 @@ import { Plus, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useState } from 'react';
 import type { ArquivoCatalogo } from '../lib/catalogo';
 import { completarLoja, type Loja } from '../lib/loja';
-import { CAMPO, ROTULO } from './Acesso';
+import { CAMPO, ROTULO } from './estilos';
 import { errosDaLoja, lojaSemErros, type ErrosDaLoja } from './banners';
 import { BarraSalvar } from './BannersPainel';
 import { Aviso as AvisoErro, campo } from './Ficha';

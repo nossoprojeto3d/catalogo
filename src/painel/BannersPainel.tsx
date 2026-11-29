@@ -5,7 +5,7 @@ import { Botao } from '../components/Botoes';
 import { ArteBanner } from '../components/ArteBanner';
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
 import { alturaDoBanner, completarBanner, destinoDisponivel, ehCategoriaDeBrindes, FOTOS_DO_MODELO, nomeDoDestino, novoId, type Banner, type ModeloBanner } from '../lib/loja';
-import { ROTULO } from './Acesso';
+import { ROTULO } from './estilos';
 import { bannerSemErros, bannerVazio, errosDoBanner, limparBanner, type ErrosDoBanner } from './banners';
 import { Aviso, campo, Interruptor } from './Ficha';
 import { ErroPainel } from './github';

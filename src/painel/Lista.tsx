@@ -2,7 +2,7 @@ import { ArrowsClockwise, MagnifyingGlass, Plus } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef } from 'react';
 import { normalizar, ordenarProdutos, type ArquivoCatalogo } from '../lib/catalogo';
 import { emReais, paraNumero } from '../lib/preco';
-import { CAMPO } from './Acesso';
+import { CAMPO } from './estilos';
 import { Miniatura } from './Miniatura';
 
 type Props = {

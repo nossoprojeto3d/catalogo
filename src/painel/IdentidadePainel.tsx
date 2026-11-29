@@ -5,7 +5,7 @@ import { Logo } from '../components/Botoes';
 import type { ArquivoCatalogo } from '../lib/catalogo';
 import { loja } from '../lib/loja';
 import { completarMarca, corValida, desenhoDaLogo, NOME_MAXIMO, poucoContraste, textoSobre, variaveisDaMarca, type DesenhoLogo, type Marca } from '../lib/marca';
-import { ROTULO } from './Acesso';
+import { ROTULO } from './estilos';
 import { BarraSalvar } from './BannersPainel';
 import { Aviso, campo } from './Ficha';
 import { carregarImagem, gerarIcone, prepararLogo, type LogoPreparada } from './foto';

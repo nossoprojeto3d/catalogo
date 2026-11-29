@@ -1,0 +1,71 @@
+// Intermediário entre o painel e o GitHub. A chave do GitHub fica só aqui, como segredo
+// (GITHUB_TOKEN). Quem chama precisa estar logado com o Google e aprovado em
+// catalogo_membros. Só repassa as chamadas que o painel usa, no repositório do catálogo.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const REPO = Deno.env.get('GITHUB_REPO') ?? 'nossoprojeto3d/catalogo';
+const ORIGENS = ['https://nossoprojeto3d.com.br', 'https://www.nossoprojeto3d.com.br', 'http://localhost:5173'];
+
+const RAMO = '(main|teste)';
+const SHA = '[0-9a-f]{40}';
+// [método, caminho] que o painel usa (ver src/painel/github.ts).
+const PERMITIDOS: [string, RegExp][] = [
+  ['GET', new RegExp(`^/git/ref/heads/${RAMO}$`)],
+  ['GET', new RegExp(`^/contents/public/(catalogo\\.json|imagens)\\?ref=${SHA}$`)],
+  ['GET', new RegExp(`^/git/commits/${SHA}$`)],
+  ['POST', /^\/git\/(blobs|trees|commits)$/],
+  ['PATCH', new RegExp(`^/git/refs/heads/${RAMO}$`)],
+];
+
+function cabecalhos(origem: string | null) {
+  return {
+    'Access-Control-Allow-Origin': origem && ORIGENS.includes(origem) ? origem : ORIGENS[0],
+    'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+}
+
+Deno.serve(async (req) => {
+  const cors = cabecalhos(req.headers.get('Origin'));
+  const responder = (dados: unknown, status: number) =>
+    new Response(JSON.stringify(dados), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+  if (req.method !== 'POST') return responder({ painel: 'metodo' }, 405);
+
+  // 1. Quem é: a sessão do Google (token do Supabase Auth).
+  const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+  const { data: usuario } = await admin.auth.getUser(jwt);
+  if (!usuario?.user) return responder({ painel: 'acesso' }, 401);
+
+  // 2. Está aprovado? Conferido a cada chamada: tirar o acesso corta na hora.
+  const { data: membro } = await admin.from('catalogo_membros').select('situacao').eq('user_id', usuario.user.id).maybeSingle();
+  if (membro?.situacao !== 'aprovado') return responder({ painel: 'acesso' }, 401);
+
+  // 3. Só as chamadas do painel.
+  let pedido: { caminho?: string; metodo?: string; corpo?: unknown };
+  try { pedido = await req.json(); } catch { return responder({ painel: 'pedido' }, 400); }
+  const metodo = pedido.metodo ?? 'GET';
+  const caminho = pedido.caminho ?? '';
+  if (!PERMITIDOS.some(([m, padrao]) => m === metodo && padrao.test(caminho))) return responder({ painel: 'caminho' }, 403);
+
+  const token = Deno.env.get('GITHUB_TOKEN');
+  if (!token) return responder({ painel: 'sem-chave' }, 503);
+
+  const resposta = await fetch(`https://api.github.com/repos/${REPO}${caminho}`, {
+    method: metodo,
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${token}`,
+      'X-GitHub-Api-Version': '2022-11-28',
+      'User-Agent': 'painel-catalogo',
+      ...(pedido.corpo ? { 'Content-Type': 'application/json' } : {}),
+    },
+    body: pedido.corpo ? JSON.stringify(pedido.corpo) : undefined,
+  });
+  // Chave do servidor recusada pelo GitHub: avisa diferente de "sem acesso ao painel".
+  if (resposta.status === 401 || resposta.status === 403) return responder({ painel: 'chave' }, 502);
+  return new Response(await resposta.text(), { status: resposta.status, headers: { ...cors, 'Content-Type': 'application/json' } });
+});

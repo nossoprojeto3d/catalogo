@@ -3,8 +3,8 @@ import { createClient, type Session } from '@supabase/supabase-js';
 // Projeto Supabase compartilhado com o financeiro e o Achadinhos: o catálogo usa só as
 // tabelas e funções com prefixo `catalogo_`. A chave abaixo é pública (publishable):
 // quem pode ler e gravar é decidido pelas regras do banco, não por ela.
-const URL_SUPABASE = 'https://sruvkpqzpjqeqkesqffq.supabase.co';
-const CHAVE_PUBLICA = 'sb_publishable_oETMODMZSazY4tWIYmOWLw_aqT6zY9l';
+export const URL_SUPABASE = 'https://sruvkpqzpjqeqkesqffq.supabase.co';
+export const CHAVE_PUBLICA = 'sb_publishable_oETMODMZSazY4tWIYmOWLw_aqT6zY9l';
 
 export const nuvem = createClient(URL_SUPABASE, CHAVE_PUBLICA, {
   auth: { flowType: 'pkce', storageKey: 'np3d_catalogo_sessao' },
