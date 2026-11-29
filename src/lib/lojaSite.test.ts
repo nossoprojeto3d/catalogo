@@ -19,6 +19,7 @@ describe('site de cada loja', () => {
     const outra = trocarLoja(html, { nome: 'Lucca', site: 'https://nossoprojeto3d.com.br/lucca/', whatsapp: '5511987654321' });
     expect(outra).not.toMatch(/3D|Nosso Projeto/);
     expect(outra).toContain('Catálogo digital Lucca: escolha');
+    expect(outra).not.toContain('medicao.js');
     const nossa = trocarLoja(html, { nome: 'Nosso Projeto 3D', site: 'https://nossoprojeto3d.com.br/catalogo/', whatsapp: '5562993152843' });
     expect(nossa).toBe(html);
   });

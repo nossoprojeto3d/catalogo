@@ -29,7 +29,9 @@ export function trocarLoja(html: string, { nome, site, whatsapp }: { nome: strin
   if (site !== SITE_ORIGINAL) {
     html = html
       .replaceAll(DESCRICAO_ORIGINAL, `Catálogo digital ${NOME_ORIGINAL}: escolha, veja o preço e peça direto pelo WhatsApp.`)
-      .replaceAll(DESCRICAO_OG_ORIGINAL, 'Escolha, veja o preço e peça direto pelo WhatsApp.');
+      .replaceAll(DESCRICAO_OG_ORIGINAL, 'Escolha, veja o preço e peça direto pelo WhatsApp.')
+      // A medição (Google Analytics e aviso de cookies) é da Nosso Projeto: as outras lojas não carregam.
+      .replace(/\s*<script src="\/medicao\.js"[^>]*><\/script>/g, '');
   }
   return html
     .replaceAll(NOME_ORIGINAL, escapar(nome))
