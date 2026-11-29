@@ -39,6 +39,24 @@ export async function entrarComGoogle() {
 
 export const sairDaConta = async () => { await nuvem.auth.signOut(); };
 
+// Login pelo botão oficial do Google (Google Identity Services): a janela do Google mostra o
+// endereço do site (nossoprojeto3d.com.br ou o domínio da loja), e não o do Supabase.
+// O site precisa estar em "Origens JavaScript autorizadas" do cliente OAuth no Google Cloud.
+export const ID_CLIENTE_GOOGLE = '337412712998-lvhhffg8g4gc1e4mqcan6h6giqs9ldcq.apps.googleusercontent.com';
+
+// O Google recebe o nonce cifrado (SHA-256) e o Supabase confere com o original.
+export async function criarNonce(): Promise<{ original: string; cifrado: string }> {
+  const original = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(original));
+  const cifrado = Array.from(new Uint8Array(hash), (b) => b.toString(16).padStart(2, '0')).join('');
+  return { original, cifrado };
+}
+
+export async function entrarComTokenDoGoogle(credencial: string, nonce: string) {
+  const { error } = await nuvem.auth.signInWithIdToken({ provider: 'google', token: credencial, nonce });
+  if (error) throw new Error('O login com o Google não foi concluído. Tente de novo.');
+}
+
 // `bloqueada`: a loja deste dono foi bloqueada pelo administrador (ex.: falta de pagamento).
 export type Entrada = { membro: Membro; pode: boolean; bloqueada?: boolean };
 
@@ -67,11 +85,12 @@ export const primeiroNome = (m: Pick<Membro, 'nome' | 'email'>) => m.nome.trim()
 
 /* ---------- lojas (só o administrador) ---------- */
 
-export type Loja = { slug: string; nome: string; repo: string; dono_email: string; dono_id: string | null; criada_em: string; bloqueada: boolean; bloqueada_em: string | null };
+export type Loja = { slug: string; nome: string; repo: string; dono_email: string; dono_id: string | null; criada_em: string; bloqueada: boolean; bloqueada_em: string | null; dominio: string | null };
 export type LojaNova = { nome: string; slug: string; email: string; whatsapp: string; instagram: string };
 export type LojaCriada = { slug: string; site: string; painel: string };
 
-export const siteDaLoja = (slug: string) => `https://nossoprojeto3d.com.br/${slug}/`;
+// Endereço do site: o domínio próprio, se tiver; senão nossoprojeto3d.com.br/<slug>/.
+export const siteDaLoja = (l: { slug: string; dominio?: string | null }) => (l.dominio ? `https://${l.dominio}/` : `https://nossoprojeto3d.com.br/${l.slug}/`);
 
 // Endereço a partir do nome: "Loja do Lucca!" -> "loja-do-lucca".
 export const enderecoDoNome = (nome: string) =>
@@ -105,3 +124,7 @@ export const bloquearLoja = (slug: string, bloquear: boolean) =>
 // Apaga o site, os dados e o cadastro do dono. Não tem volta. `confirmacao` = endereço da loja.
 export const apagarLoja = (slug: string, confirmacao: string) =>
   chamarLojas<{ slug: string; apagada: boolean }>({ acao: 'apagar', slug, confirmacao }, 'Não foi possível apagar a loja. Tente de novo.');
+
+// Liga o domínio próprio (ou volta ao endereço da Nosso Projeto, com `dominio` vazio). O site é remontado em 1 a 2 minutos.
+export const mudarDominio = (slug: string, dominio: string) =>
+  chamarLojas<{ slug: string; dominio: string | null; site: string }>({ acao: 'dominio', slug, dominio }, 'Não foi possível mudar o domínio. Tente de novo.');

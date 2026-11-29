@@ -11,6 +11,8 @@ type Estado = {
   categorias: Categoria[];
   banners: Banner[];
   status: 'carregando' | 'pronto' | 'erro';
+  // A loja foi bloqueada pelo administrador: o site mostra só o aviso de indisponível.
+  bloqueada: boolean;
   pagina: Pagina;
   produtoAberto: Produto | null;
   compraRapida: Produto | null;
@@ -31,13 +33,14 @@ export const useUI = create<Estado>((set) => ({
   categorias: [],
   banners: [],
   status: 'carregando',
+  bloqueada: false,
   pagina: { tipo: 'inicio' },
   produtoAberto: null,
   compraRapida: null,
   listaAberta: false,
   buscaAberta: false,
   menuAberto: false,
-  setCatalogo: ({ categorias, banners }) => set({ categorias, banners, status: 'pronto' }),
+  setCatalogo: ({ categorias, banners, bloqueada = false }) => set({ categorias, banners, bloqueada, status: 'pronto' }),
   setErro: () => set({ status: 'erro' }),
   setPagina: (pagina) => set({ pagina }),
   abrirProduto: (produtoAberto) => set({ produtoAberto }),

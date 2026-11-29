@@ -59,3 +59,11 @@ describe('primeira entrada no painel', () => {
     expect(marcaDoModelo({})).toBe(false);
   });
 });
+
+describe('onde o painel grava', () => {
+  it('site publicado (nosso ou domínio da loja) grava na main; máquina local, na teste', async () => {
+    const { ehLocal } = await import('./local');
+    for (const h of ['localhost', '127.0.0.1', '192.168.0.12', '10.0.0.5', '172.20.1.1', 'meu-mac.local']) expect(ehLocal(h)).toBe(true);
+    for (const h of ['nossoprojeto3d.com.br', 'www.nossoprojeto3d.com.br', 'lojadolucca.com.br', '172.32.0.1']) expect(ehLocal(h)).toBe(false);
+  });
+});

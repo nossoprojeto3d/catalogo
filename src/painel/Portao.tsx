@@ -1,9 +1,9 @@
 import { ArrowLeft, ArrowsClockwise, HourglassMedium, SignOut } from '@phosphor-icons/react';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Camadas, Logo } from '../components/Botoes';
 import { aplicarMarca, aplicarMarcaLembrada, completarMarca, marca } from '../lib/marca';
 import { Painel } from './Painel';
-import { entrarComGoogle, entrarNaLoja, lerSessao, nuvem, primeiroNome, sairDaConta, type Entrada, type Membro } from './nuvem';
+import { criarNonce, entrarComGoogle, entrarComTokenDoGoogle, entrarNaLoja, ID_CLIENTE_GOOGLE, lerSessao, nuvem, primeiroNome, sairDaConta, type Entrada, type Membro } from './nuvem';
 
 // Porta do painel: login com o Google e aprovação do administrador antes de chegar à chave do GitHub.
 type Estado =
@@ -72,7 +72,7 @@ export function Portao() {
   return (
     <Entrada nomeLoja={nomeLoja}>
       {estado.tipo === 'carregando' && <p role="status" className="py-6 text-center text-[15px] text-suave">Conferindo o seu acesso...</p>}
-      {estado.tipo === 'entrar' && <Entrar erro={estado.erro} falhar={(erro) => setEstado({ tipo: 'entrar', erro })} />}
+      {estado.tipo === 'entrar' && <Entrar erro={estado.erro} falhar={(erro) => setEstado({ tipo: 'entrar', erro })} entrou={() => void conferir()} />}
       {estado.tipo === 'erro' && (
         <>
           <h1 className="titulo text-[26px]">Sem conexão</h1>
@@ -139,7 +139,85 @@ const LogoGoogle = () => (
   </svg>
 );
 
-function Entrar({ erro, falhar }: { erro?: string; falhar: (erro: string) => void }) {
+/* ---------- botão oficial do Google ---------- */
+
+type Gis = {
+  accounts: {
+    id: {
+      initialize: (opcoes: Record<string, unknown>) => void;
+      renderButton: (onde: HTMLElement, opcoes: Record<string, unknown>) => void;
+    };
+  };
+};
+declare global { interface Window { google?: Gis } }
+
+let scriptDoGoogle: Promise<Gis> | null = null;
+function carregarGoogle(): Promise<Gis> {
+  scriptDoGoogle ??= new Promise<Gis>((ok, erro) => {
+    if (window.google?.accounts?.id) return ok(window.google);
+    const tag = document.createElement('script');
+    tag.src = 'https://accounts.google.com/gsi/client';
+    tag.async = true;
+    tag.onload = () => (window.google ? ok(window.google) : erro(new Error('sem google')));
+    tag.onerror = () => { scriptDoGoogle = null; erro(new Error('sem google')); };
+    document.head.appendChild(tag);
+  });
+  return scriptDoGoogle;
+}
+
+// Desenha o botão do Google (o próprio Google desenha, no padrão dele). Se o script do Google não
+// carregar (bloqueador, rede), cai no login antigo, por redirecionamento.
+function BotaoDoGoogle({ falhar, entrou }: { falhar: (erro: string) => void; entrou: () => void }) {
+  const lugar = useRef<HTMLDivElement>(null);
+  const [situacao, setSituacao] = useState<'carregando' | 'pronto' | 'reserva' | 'entrando'>('carregando');
+  // As funções mudam a cada render do Portão; o botão do Google é desenhado uma vez só.
+  const avisos = useRef({ falhar, entrou });
+  avisos.current = { falhar, entrou };
+
+  useEffect(() => {
+    let ativo = true;
+    (async () => {
+      try {
+        const [google, nonce] = await Promise.all([carregarGoogle(), criarNonce()]);
+        if (!ativo || !lugar.current) return;
+        google.accounts.id.initialize({
+          client_id: ID_CLIENTE_GOOGLE,
+          nonce: nonce.cifrado,
+          ux_mode: 'popup',
+          use_fedcm_for_button: true,
+          callback: async ({ credential }: { credential: string }) => {
+            setSituacao('entrando');
+            try {
+              await entrarComTokenDoGoogle(credential, nonce.original);
+              avisos.current.entrou();
+            } catch (falha) {
+              setSituacao('pronto');
+              avisos.current.falhar(falha instanceof Error ? falha.message : 'O login com o Google não foi concluído. Tente de novo.');
+            }
+          },
+        });
+        const largura = Math.min(400, Math.max(200, Math.round(lugar.current.getBoundingClientRect().width)));
+        google.accounts.id.renderButton(lugar.current, { type: 'standard', theme: 'outline', size: 'large', shape: 'pill', text: 'continue_with', logo_alignment: 'center', width: largura, locale: 'pt-BR' });
+        setSituacao('pronto');
+      } catch {
+        if (ativo) setSituacao('reserva');
+      }
+    })();
+    return () => { ativo = false; };
+  }, []);
+
+  if (situacao === 'reserva') return <BotaoReserva falhar={falhar} />;
+  return (
+    <div className="mt-6">
+      {situacao === 'entrando' && <p role="status" className="py-3 text-center text-[15px] text-suave">Entrando...</p>}
+      <div ref={lugar} className={`flex min-h-11 w-full justify-center ${situacao === 'entrando' ? 'hidden' : ''}`} />
+      {situacao === 'carregando' && <p role="status" className="-mt-11 py-3 text-center text-[15px] text-suave">Abrindo o Google...</p>}
+    </div>
+  );
+}
+
+// Login antigo (vai até o Google e volta), usado só se o botão oficial não carregar.
+function BotaoReserva({ falhar }: { falhar: (erro: string) => void }) {
   const [indo, setIndo] = useState(false);
   const ir = async () => {
     setIndo(true);
@@ -150,11 +228,15 @@ function Entrar({ erro, falhar }: { erro?: string; falhar: (erro: string) => voi
       falhar(falha instanceof Error ? falha.message : 'Não foi possível abrir o login do Google.');
     }
   };
+  return <BotaoGrande onClick={() => void ir()} disabled={indo} icone={<LogoGoogle />}>{indo ? 'Abrindo o Google...' : 'Entrar com Google'}</BotaoGrande>;
+}
+
+function Entrar({ erro, falhar, entrou }: { erro?: string; falhar: (erro: string) => void; entrou: () => void }) {
   return (
     <>
       <h1 className="titulo text-[26px]">Área da loja</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-suave">Entre com a sua conta Google para editar o catálogo.</p>
-      <BotaoGrande onClick={() => void ir()} disabled={indo} icone={<LogoGoogle />}>{indo ? 'Abrindo o Google...' : 'Entrar com Google'}</BotaoGrande>
+      <BotaoDoGoogle falhar={falhar} entrou={entrou} />
       {erro && <p role="alert" className="mt-3 text-[15px] font-medium text-red-700">{erro}</p>}
       <p className="mt-5 text-[14px] leading-relaxed text-suave">Primeira vez? O seu pedido vai para aprovação do dono da loja.</p>
     </>

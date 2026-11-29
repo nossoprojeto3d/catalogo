@@ -1,13 +1,14 @@
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
 import { CHAVE_PUBLICA, LOJA, lerSessao, URL_SUPABASE } from './nuvem';
+import { ehLocal } from './local';
 
 const API = 'https://api.github.com/repos/nossoprojeto3d/catalogo';
 const ARQUIVO = 'public/catalogo.json';
 const PASTA_FOTOS = 'public/imagens';
 
-// Só o site oficial grava na main (que publica). Link de teste ou máquina local gravam na branch teste, que não publica.
-const SITES_OFICIAIS = ['nossoprojeto3d.com.br', 'www.nossoprojeto3d.com.br'];
-export const RAMO = SITES_OFICIAIS.includes(location.hostname) ? 'main' : 'teste';
+// O site publicado (nossoprojeto3d.com.br ou o domínio próprio de uma loja) grava na main, que publica.
+// Máquina local grava na branch teste, que não publica (ver ehLocal).
+export const RAMO = ehLocal(location.hostname) ? 'teste' : 'main';
 
 export type TipoDeErro = 'acesso' | 'conflito' | 'rede' | 'outro';
 

@@ -8,6 +8,7 @@ import { useLista } from './store/lista';
 import { useAlgumPainelAberto, useUI } from './store/ui';
 import { AntesDePedir } from './components/AntesDePedir';
 import { AvisoDono } from './components/AvisoDono';
+import { Indisponivel } from './components/Indisponivel';
 import { Busca } from './components/Busca';
 import { CompraRapida } from './components/CompraRapida';
 import { ListaPedido } from './components/ListaPedido';
@@ -60,6 +61,8 @@ export default function App() {
   useCarregarPlanilha();
   useProdutoNaUrl();
   const pagina = useUI((s) => s.pagina);
+  const bloqueada = useUI((s) => s.bloqueada);
+  if (bloqueada) return <Indisponivel />;
 
   return (
     <div className="flex min-h-dvh flex-col bg-fundo">

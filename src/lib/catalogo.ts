@@ -181,7 +181,7 @@ export const lojaBloqueada = (arquivo: Pick<ArquivoCatalogo, 'bloqueio'>) => arq
 // O que o site de uma loja bloqueada publica: só a marca, sem produtos nem banners. Os dados
 // continuam no repositório da loja e voltam ao desbloquear.
 export const arquivoDeLojaBloqueada = (arquivo: ArquivoCatalogo): ArquivoCatalogo => ({ categorias: [], banners: [], marca: arquivo.marca, bloqueio: { ativo: true } });
-export type CatalogoCarregado = { categorias: Categoria[]; banners: Banner[] };
+export type CatalogoCarregado = { categorias: Categoria[]; banners: Banner[]; bloqueada?: boolean };
 
 export function categoriasDoArquivo(arquivo: ArquivoCatalogo): Categoria[] {
   return ordenarCategorias(arquivo.categorias.map((c) => ({
@@ -210,7 +210,7 @@ export async function carregarCatalogo(tentativas = 2): Promise<CatalogoCarregad
     if (demo) arquivo = atualizarDemo(JSON.parse(demo), arquivo);
     definirLoja(arquivo.loja);
     if (typeof document !== 'undefined') aplicarMarca(arquivo.marca);
-    return { categorias: categoriasDoArquivo(arquivo), banners: arquivo.banners ?? [] };
+    return { categorias: categoriasDoArquivo(arquivo), banners: arquivo.banners ?? [], bloqueada: lojaBloqueada(arquivo) };
   } catch (erro) {
     if (tentativas <= 1) throw erro;
     await new Promise((ok) => setTimeout(ok, 1500));

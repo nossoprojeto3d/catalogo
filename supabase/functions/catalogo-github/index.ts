@@ -20,7 +20,8 @@ const PERMITIDOS: [string, RegExp][] = [
 
 function cabecalhos(origem: string | null) {
   return {
-    'Access-Control-Allow-Origin': origem && ORIGENS.includes(origem) ? origem : ORIGENS[0],
+    // Lojas com domínio próprio também chamam: aceita qualquer site https (quem decide o acesso é o login).
+    'Access-Control-Allow-Origin': origem && (ORIGENS.includes(origem) || origem.startsWith('https://')) ? origem : ORIGENS[0],
     'Access-Control-Allow-Headers': 'authorization, apikey, content-type',
     'Access-Control-Allow-Methods': 'POST, OPTIONS',
     Vary: 'Origin',
