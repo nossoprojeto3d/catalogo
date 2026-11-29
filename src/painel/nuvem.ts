@@ -10,6 +10,9 @@ export const nuvem = createClient(URL_SUPABASE, CHAVE_PUBLICA, {
   auth: { flowType: 'pkce', storageKey: 'np3d_catalogo_sessao' },
 });
 
+// Qual loja este site é (o repositório de dados dela monta o site com VITE_LOJA). A Nosso Projeto é 'catalogo'.
+export const LOJA: string = import.meta.env.VITE_LOJA || 'catalogo';
+
 export type Situacao = 'pendente' | 'aprovado' | 'recusado';
 
 export type Membro = {
@@ -36,11 +39,14 @@ export async function entrarComGoogle() {
 
 export const sairDaConta = async () => { await nuvem.auth.signOut(); };
 
-// Cria o pedido de acesso na primeira entrada (fica pendente) e devolve a situação atual.
-export async function pedirAcesso(): Promise<Membro> {
-  const { data, error } = await nuvem.rpc('catalogo_pedir_acesso');
+export type Entrada = { membro: Membro; pode: boolean };
+
+// Na primeira entrada cria o pedido (fica pendente). Se o Gmail é o dono cadastrado de uma
+// loja, o banco já aprova e liga a conta à loja. `pode`: abre o painel desta loja.
+export async function entrarNaLoja(): Promise<Entrada> {
+  const { data, error } = await nuvem.rpc('catalogo_entrar', { loja: LOJA });
   if (error || !data) throw new Error('Não foi possível conferir o seu acesso. Verifique a internet e tente de novo.');
-  return data as Membro;
+  return data as Entrada;
 }
 
 // Só o administrador recebe a lista inteira; os outros recebem só o próprio cadastro.

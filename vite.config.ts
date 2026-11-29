@@ -4,11 +4,15 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { pluginCompartilhar } from './scripts/plugin-compartilhar.ts';
 import { pluginFotos } from './scripts/plugin-fotos.ts';
+import { pluginLoja } from './scripts/plugin-loja.ts';
 
-// GitHub Pages publica em https://nossoprojeto3d.com.br/catalogo/
+// GitHub Pages publica em https://nossoprojeto3d.com.br/catalogo/. As outras lojas usam este
+// mesmo código, montado pelo repositório de dados delas com BASE=/<loja>/ e VITE_LOJA=<loja>.
+const BASE = process.env.BASE || '/catalogo/';
+
 export default defineConfig({
-  base: '/catalogo/',
-  plugins: [react(), tailwindcss(), pluginFotos(), pluginCompartilhar('/catalogo/')],
+  base: BASE,
+  plugins: [react(), tailwindcss(), pluginFotos(), pluginCompartilhar(BASE), pluginLoja(BASE)],
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1200,

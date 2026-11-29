@@ -1,9 +1,10 @@
 // Intermediário entre o painel e o GitHub. A chave do GitHub fica só aqui, como segredo
-// (GITHUB_TOKEN). Quem chama precisa estar logado com o Google e aprovado em
-// catalogo_membros. Só repassa as chamadas que o painel usa, no repositório do catálogo.
+// (GITHUB_TOKEN). Quem chama precisa estar logado com o Google, aprovado em
+// catalogo_membros e ser o dono da loja (ou o administrador). Só repassa as chamadas
+// que o painel usa, no repositório de dados da loja (catalogo_lojas.repo).
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const REPO = Deno.env.get('GITHUB_REPO') ?? 'nossoprojeto3d/catalogo';
+const CONTA = 'nossoprojeto3d/';
 const ORIGENS = ['https://nossoprojeto3d.com.br', 'https://www.nossoprojeto3d.com.br', 'http://localhost:5173'];
 
 const RAMO = '(main|teste)';
@@ -37,16 +38,30 @@ Deno.serve(async (req) => {
   // 1. Quem é: a sessão do Google (token do Supabase Auth).
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
-  const { data: usuario } = await admin.auth.getUser(jwt);
-  if (!usuario?.user) return responder({ painel: 'acesso' }, 401);
+  const { data: usuario, error: erroSessao } = await admin.auth.getUser(jwt);
+  if (!usuario?.user) {
+    console.warn('sessão recusada:', erroSessao?.message ?? 'sem usuário');
+    return responder({ painel: 'acesso' }, 401);
+  }
 
-  // 2. Está aprovado? Conferido a cada chamada: tirar o acesso corta na hora.
-  const { data: membro } = await admin.from('catalogo_membros').select('situacao').eq('user_id', usuario.user.id).maybeSingle();
-  if (membro?.situacao !== 'aprovado') return responder({ painel: 'acesso' }, 401);
+  let pedido: { loja?: string; caminho?: string; metodo?: string; corpo?: unknown };
+  try { pedido = await req.json(); } catch { return responder({ painel: 'pedido' }, 400); }
+
+  // 2. Está aprovado e é dono desta loja (ou administrador)? Conferido a cada chamada:
+  // tirar o acesso corta na hora.
+  const eu = usuario.user.id;
+  const [{ data: membro }, { data: loja }] = await Promise.all([
+    admin.from('catalogo_membros').select('situacao, admin').eq('user_id', eu).maybeSingle(),
+    admin.from('catalogo_lojas').select('repo, dono_id').eq('slug', pedido.loja ?? 'catalogo').maybeSingle(),
+  ]);
+  if (membro?.situacao !== 'aprovado') {
+    console.warn('conta não aprovada:', membro?.situacao ?? 'sem cadastro');
+    return responder({ painel: 'acesso' }, 401);
+  }
+  if (!loja || !loja.repo.startsWith(CONTA)) return responder({ painel: 'loja' }, 404);
+  if (!membro.admin && loja.dono_id !== eu) return responder({ painel: 'loja' }, 403);
 
   // 3. Só as chamadas do painel.
-  let pedido: { caminho?: string; metodo?: string; corpo?: unknown };
-  try { pedido = await req.json(); } catch { return responder({ painel: 'pedido' }, 400); }
   const metodo = pedido.metodo ?? 'GET';
   const caminho = pedido.caminho ?? '';
   if (!PERMITIDOS.some(([m, padrao]) => m === metodo && padrao.test(caminho))) return responder({ painel: 'caminho' }, 403);
@@ -54,7 +69,7 @@ Deno.serve(async (req) => {
   const token = Deno.env.get('GITHUB_TOKEN');
   if (!token) return responder({ painel: 'sem-chave' }, 503);
 
-  const resposta = await fetch(`https://api.github.com/repos/${REPO}${caminho}`, {
+  const resposta = await fetch(`https://api.github.com/repos/${loja.repo}${caminho}`, {
     method: metodo,
     headers: {
       Accept: 'application/vnd.github+json',

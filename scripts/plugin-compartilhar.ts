@@ -3,20 +3,21 @@ import { env } from 'node:process';
 import type { Plugin } from 'vite';
 import { categoriasDoArquivo, normalizar, queridinhos, type ArquivoCatalogo } from '../src/lib/catalogo';
 import { listarFotos } from './plugin-fotos';
+import { completarMarca } from '../src/lib/marca';
 
 // O robô que monta a prévia do link (WhatsApp e outros) não roda o site nem
 // enxerga o que vem depois do "#". Por isso cada peça com foto ganha uma página
 // própria em p/<codigo>/, com foto e nome, que leva a pessoa para #produto/<CODIGO>.
 // Para testar por um link temporário: URL_DO_SITE=https://.../catalogo/ npm run build
-const URL_PADRAO = 'https://nossoprojeto3d.com.br/catalogo/';
+// Nome da loja: vem da identidade salva no painel (marca.nome do catalogo.json).
 const MARCA = 'Nosso Projeto 3D';
 const DESCRICAO = 'Peça impressa em 3D. Veja o preço e peça direto pelo WhatsApp.';
 
 const escapar = (texto: string) =>
   texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function paginaDoProduto({ site, caminho, foto, codigo, nome }: { site: string; caminho: string; foto: string; codigo: string; nome?: string }) {
-  const titulo = escapar(nome ? `${nome} | ${MARCA}` : `Catálogo ${MARCA}`);
+export function paginaDoProduto({ site, caminho, foto, codigo, nome, marca = MARCA }: { site: string; caminho: string; foto: string; codigo: string; nome?: string; marca?: string }) {
+  const titulo = escapar(nome ? `${nome} | ${marca}` : `Catálogo ${marca}`);
   const destino = `${caminho}#produto/${encodeURIComponent(codigo)}`;
   const endereco = escapar(`${site}p/${encodeURIComponent(normalizar(codigo))}/`);
   const imagem = escapar(`${site}imagens/${encodeURIComponent(foto)}`);
@@ -29,7 +30,7 @@ export function paginaDoProduto({ site, caminho, foto, codigo, nome }: { site: s
 <title>${titulo}</title>
 <meta name="description" content="${DESCRICAO}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="${MARCA}">
+<meta property="og:site_name" content="${escapar(marca)}">
 <meta property="og:title" content="${titulo}">
 <meta property="og:description" content="${DESCRICAO}">
 <meta property="og:url" content="${endereco}">
@@ -75,7 +76,7 @@ export function pluginCompartilhar(caminho: string): Plugin {
     name: 'np3d-compartilhar',
     apply: 'build',
     generateBundle() {
-      const site = env.URL_DO_SITE || URL_PADRAO;
+      const site = env.URL_DO_SITE || `https://nossoprojeto3d.com.br${caminho}`;
       const nomes = nomesDasPecas();
       const arquivo: ArquivoCatalogo = JSON.parse(readFileSync('public/catalogo.json', 'utf8'));
       this.emitFile({ type: 'asset', fileName: 'queridinhos.json', source: JSON.stringify(listaDeQueridinhos(arquivo, listarFotos())) });
@@ -85,7 +86,7 @@ export function pluginCompartilhar(caminho: string): Plugin {
         this.emitFile({
           type: 'asset',
           fileName: `p/${normalizar(codigo)}/index.html`,
-          source: paginaDoProduto({ site, caminho, foto, codigo, nome: nomes.get(normalizar(codigo)) }),
+          source: paginaDoProduto({ site, caminho, foto, codigo, nome: nomes.get(normalizar(codigo)), marca: completarMarca(arquivo.marca).nome }),
         });
       }
     },

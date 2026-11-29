@@ -3,14 +3,14 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Camadas, Logo } from '../components/Botoes';
 import { aplicarMarca, aplicarMarcaLembrada, completarMarca, marca } from '../lib/marca';
 import { Painel } from './Painel';
-import { entrarComGoogle, lerSessao, nuvem, pedirAcesso, primeiroNome, sairDaConta, type Membro } from './nuvem';
+import { entrarComGoogle, entrarNaLoja, lerSessao, nuvem, primeiroNome, sairDaConta, type Entrada, type Membro } from './nuvem';
 
 // Porta do painel: login com o Google e aprovação do administrador antes de chegar à chave do GitHub.
 type Estado =
   | { tipo: 'carregando' }
   | { tipo: 'entrar'; erro?: string }
   | { tipo: 'erro'; mensagem: string }
-  | { tipo: 'membro'; membro: Membro };
+  | ({ tipo: 'membro' } & Entrada);
 
 export type Conta = { membro: Membro; sair: () => Promise<void> };
 
@@ -47,7 +47,7 @@ export function Portao() {
     setEstado({ tipo: 'carregando' });
     try {
       if (!(await lerSessao())) return setEstado({ tipo: 'entrar', erro: erroDaVolta() });
-      setEstado({ tipo: 'membro', membro: await pedirAcesso() });
+      setEstado({ tipo: 'membro', ...(await entrarNaLoja()) });
     } catch (falha) {
       setEstado({ tipo: 'erro', mensagem: falha instanceof Error ? falha.message : 'Algo deu errado. Tente de novo.' });
     }
@@ -65,7 +65,7 @@ export function Portao() {
     setEstado({ tipo: 'entrar' });
   }, []);
 
-  if (estado.tipo === 'membro' && estado.membro.situacao === 'aprovado') {
+  if (estado.tipo === 'membro' && estado.membro.situacao === 'aprovado' && estado.pode) {
     return <Painel conta={{ membro: estado.membro, sair }} />;
   }
 
@@ -81,7 +81,7 @@ export function Portao() {
           <BotaoSair sair={sair} />
         </>
       )}
-      {estado.tipo === 'membro' && <Aguardando membro={estado.membro} conferir={() => void conferir()} sair={sair} />}
+      {estado.tipo === 'membro' && <Aguardando membro={estado.membro} outraLoja={estado.membro.situacao === 'aprovado'} conferir={() => void conferir()} sair={sair} />}
     </Entrada>
   );
 }
@@ -161,14 +161,15 @@ function Entrar({ erro, falhar }: { erro?: string; falhar: (erro: string) => voi
   );
 }
 
-function Aguardando({ membro, conferir, sair }: { membro: Membro; conferir: () => void; sair: () => Promise<void> }) {
-  const recusado = membro.situacao === 'recusado';
+// Pendente, recusado ou aprovado em outra loja (cada loja tem um só dono).
+function Aguardando({ membro, outraLoja, conferir, sair }: { membro: Membro; outraLoja: boolean; conferir: () => void; sair: () => Promise<void> }) {
+  const recusado = membro.situacao === 'recusado' || outraLoja;
   return (
     <>
       {!recusado && <HourglassMedium size={36} className="text-acento-escuro" aria-hidden />}
-      <h1 className="titulo mt-2 text-[26px]">{recusado ? 'Acesso não liberado' : `Quase lá, ${primeiroNome(membro)}!`}</h1>
+      <h1 className="titulo mt-2 text-[26px]">{outraLoja ? 'Esta não é a sua loja' : recusado ? 'Acesso não liberado' : `Quase lá, ${primeiroNome(membro)}!`}</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-suave">
-        {recusado ? 'O painel não foi liberado para esta conta. Se achar que é um engano, fale com o dono da loja.' : 'O seu pedido chegou ao dono da loja. Assim que for aprovado, é só entrar de novo.'}
+        {outraLoja ? 'Esta conta é de outra loja. Abra o painel pelo endereço da sua loja ou entre com outra conta.' : recusado ? 'O painel não foi liberado para esta conta. Se achar que é um engano, fale com o dono da loja.' : 'O seu pedido chegou ao dono da loja. Assim que for aprovado, é só entrar de novo.'}
       </p>
       <p className="mt-4 flex items-center gap-2 rounded-2xl bg-superficie-2 px-3 py-2.5 text-[14px]">
         {membro.foto && <img src={membro.foto} alt="" referrerPolicy="no-referrer" className="size-8 rounded-full object-cover" />}
