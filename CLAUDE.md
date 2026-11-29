@@ -51,10 +51,10 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
   - Loja nova não herda nada da Nosso Projeto: WhatsApp e Instagram vazios ficam vazios (o Instagram some do rodapé), o "Antes de pedir" vem de `loja.antesDePedir` (sem o campo vale o texto da NP3D, `ANTES_DE_PEDIR_PADRAO`; editado no fim da aba Loja, opção A de 29/11/2026) e a descrição do link não fala de 3D. O modelo traz exemplos em todos os campos (produto e brinde EX-01/EX-02 com foto neutra, banner, textos) e o painel abre na Identidade enquanto logo e cores forem as do modelo (`marcaDoModelo`).
   - Aviso do dono (`AvisoDono.tsx`, opção B de 29/11/2026): faixa no topo do site, uma vez, só no aparelho com sessão do painel salva; "Ir para lá" rola até "Área da loja" no rodapé e destaca o link.
   - Build: `scripts/plugin-loja.ts` troca o nome, o endereço e o WhatsApp no HTML pelo da loja que está sendo montada.
-  - Ainda falta:
-    - avisar os repos das lojas quando este código muda (hoje eles remontam uma vez por dia);
-    - a política de privacidade, para publicar o app do Google (em teste, só contas de teste entram);
-    - domínio próprio por loja.
+  - Atualização das lojas: a rotina de cada loja confere de hora em hora se o código desta `main` mudou (compara com `versao-codigo.txt` publicado no site da loja) e só remonta se mudou. Mudança no código chega às lojas em até 1 hora, sem chave extra.
+  - Medição: só a Nosso Projeto usa o `medicao.js` (Google Analytics e aviso de cookies). O build das outras lojas tira o script.
+  - Google: o app "Painel do Catálogo" está **em produção** desde 29/11/2026 (qualquer conta Google entra; só nome, e-mail e foto). Política de privacidade em https://nossoprojeto3d.com.br/privacidade/ (repositório do site principal); se mudar o que coletamos, atualize lá. Sem logo no app de propósito: logo obriga a verificação do Google.
+  - Ainda falta (não impede vender): apagar loja pela tela (hoje é à mão: repo, linha em `catalogo_lojas` e o membro) e domínio próprio por loja.
 - O administrador vê um sino com o número de pedidos no topo do painel (também antes de destrancar a chave) e um aviso no topo da aba Peças; a tela Cadastros tem Pendentes, Aprovados e Recusados. `npm run dev:demo` pula o login.
 - Se duas pessoas salvam peças diferentes, as duas alterações ficam. Se for a mesma peça, o painel avisa e não grava por cima.
 - Tela do painel (opção escolhida pelo usuário em 05/11/2026): saudação, resumo clicável (peças, esgotadas, sem foto, queridinhos), Nova peça, busca, pílulas de categoria e etiquetas na lista. A ficha é em blocos, com prévia ao vivo do card; no computador, duas colunas. Mudança de layout aqui também passa pelos 3 rascunhos.
