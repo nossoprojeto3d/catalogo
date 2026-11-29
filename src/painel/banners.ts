@@ -70,19 +70,22 @@ export const aplicarLoja = (arquivo: ArquivoCatalogo, loja: Loja): ArquivoCatalo
 export const mesmaLoja = (a: ArquivoCatalogo, b: ArquivoCatalogo) => JSON.stringify(completarLoja(a.loja)) === JSON.stringify(completarLoja(b.loja));
 
 
-export type ErrosDaLoja = { whatsapp?: string; instagram?: string; combos?: string };
+export type ErrosDaLoja = { whatsapp?: string; instagram?: string; combos?: string; antesDePedir?: string };
 
 export function errosDaLoja(l: Loja): ErrosDaLoja {
   const erros: ErrosDaLoja = {};
   const numero = l.whatsapp.replace(/\D/g, '');
   if (!/^55\d{10,11}$/.test(numero)) erros.whatsapp = 'Use 55 + DDD + número, como 5562993152843.';
-  if (!/^[a-z0-9._]{1,30}$/i.test(l.instagram.replace(/^@/, ''))) erros.instagram = 'Escreva só o @ da conta, como nossoprojeto3d.';
+  const insta = l.instagram.replace(/^@/, '');
+  if (insta && !/^[a-z0-9._]{1,30}$/i.test(insta)) erros.instagram = 'Escreva só o @ da conta, como nossoprojeto3d. Sem Instagram, deixe vazio.';
   const quantidades = l.combos.map((c) => c.quantidade);
   if (!l.combos.length) erros.combos = 'Deixe pelo menos um combo.';
   else if (quantidades.some((q) => !Number.isInteger(q) || q < 2 || q > 999)) erros.combos = 'Quantidade do combo entre 2 e 999.';
   else if (new Set(quantidades).size !== quantidades.length) erros.combos = 'Dois combos com a mesma quantidade.';
   else if (l.combos.some((c) => c.desconto < 0 || c.desconto > 90)) erros.combos = 'Desconto entre 0 e 90%.';
+  // Item todo vazio é descartado ao salvar; meio preenchido é erro.
+  if (l.antesDePedir.some((i) => !i.titulo.trim() !== !i.texto.trim())) erros.antesDePedir = 'Cada item precisa de título e texto.';
   return erros;
 }
 
-export const lojaSemErros = (e: ErrosDaLoja) => !e.whatsapp && !e.instagram && !e.combos;
+export const lojaSemErros = (e: ErrosDaLoja) => !e.whatsapp && !e.instagram && !e.combos && !e.antesDePedir;

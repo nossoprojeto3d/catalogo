@@ -102,6 +102,9 @@ export const ANTES_DE_PEDIR_PADRAO: ItemAntesDePedir[] = [
   },
 ];
 
+// Os itens são os da Nosso Projeto (compara o conteúdo: depois de salvo pelo painel, o arquivo traz uma cópia).
+export const ehAntesDePedirPadrao = (itens: ItemAntesDePedir[]) => JSON.stringify(itens) === JSON.stringify(ANTES_DE_PEDIR_PADRAO);
+
 export const LOJA_PADRAO: Loja = {
   whatsapp: '5562993152843',
   instagram: 'nossoprojeto3d',

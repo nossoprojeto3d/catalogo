@@ -1,4 +1,4 @@
-import { ANTES_DE_PEDIR_PADRAO, loja } from '../lib/loja';
+import { ehAntesDePedirPadrao, loja } from '../lib/loja';
 import { ArrowLeft, BellRinging, CaretRight, Info, ShareNetwork, ShoppingBag, X } from '@phosphor-icons/react';
 import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -53,7 +53,7 @@ function InformacoesDoProduto() {
     <>
       <button type="button" onClick={() => setAberta(true)} className="mt-3 flex min-h-11 w-full items-center gap-2.5 text-left text-[15px] font-medium">
         <Info size={20} className="shrink-0 text-suave" />
-        {itens === ANTES_DE_PEDIR_PADRAO ? 'Garantia, cuidados e cores' : 'Antes de pedir'}
+        {ehAntesDePedirPadrao(itens) ? 'Garantia, cuidados e cores' : 'Antes de pedir'}
         <CaretRight size={18} className="ml-auto shrink-0 text-suave" />
       </button>
       <Drawer.Root open={aberta} onOpenChange={setAberta} direction={desktop ? 'right' : 'bottom'}>

@@ -9,6 +9,7 @@ import { Aviso as AvisoErro, campo } from './Ficha';
 import { ErroPainel } from './github';
 
 const MAX_COMBOS = 3;
+const MAX_ANTES_DE_PEDIR = 8;
 
 type Props = {
   arquivo: ArquivoCatalogo;
@@ -34,6 +35,8 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado }: Prop
 
   const mudarPorta = (qual: 'voce' | 'brindes', chave: 'titulo' | 'texto' | 'acao', valor: string) =>
     setL({ ...l, portas: { ...l.portas, [qual]: { ...l.portas[qual], [chave]: valor } } });
+  const mudarItem = (i: number, chave: 'titulo' | 'texto', valor: string) =>
+    setL({ ...l, antesDePedir: l.antesDePedir.map((item, j) => (j === i ? { ...item, [chave]: valor } : item)) });
   const mudarCombo = (i: number, chave: 'quantidade' | 'desconto', valor: string) =>
     setL({ ...l, combos: l.combos.map((c, j) => (j === i ? { ...c, [chave]: numero(valor) } : c)) });
 
@@ -43,13 +46,13 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado }: Prop
     setConflito(false);
     const problemas = errosDaLoja(l);
     if (!lojaSemErros(problemas)) {
-      const alvo = problemas.whatsapp ? 'loja-whatsapp' : problemas.instagram ? 'loja-instagram' : 'loja-combos';
+      const alvo = problemas.whatsapp ? 'loja-whatsapp' : problemas.instagram ? 'loja-instagram' : problemas.combos ? 'loja-combos' : 'loja-antes';
       document.getElementById(alvo)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
       return;
     }
     setOcupado(true);
     try {
-      await salvar(inicial, completarLoja({ ...l, portas: limparPortas(l), rodape: { regiao: l.rodape.regiao.trim(), envio: l.rodape.envio.trim() } }));
+      await salvar(inicial, completarLoja({ ...l, portas: limparPortas(l), rodape: { regiao: l.rodape.regiao.trim(), envio: l.rodape.envio.trim() }, antesDePedir: limparItens(l) }));
       setTentou(false);
     } catch (falha) {
       if (falha instanceof ErroPainel && falha.tipo === 'conflito') setConflito(true);
@@ -148,6 +151,30 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado }: Prop
             {campoTexto('Segunda linha', l.rodape.envio, (v) => setL({ ...l, rodape: { ...l.rodape, envio: v } }))}
           </div>
         </Secao>
+
+        <Secao titulo="Antes de pedir" ajuda="Garantia, cuidados, prazos. Aparece no início do site e em cada produto. Sem itens, a seção some.">
+          <ul id="loja-antes" className="space-y-3">
+            {l.antesDePedir.map((item, i) => (
+              <li key={i} className="flex items-start gap-2 rounded-xl bg-superficie-2/60 p-3 ring-1 ring-linha">
+                <div className="min-w-0 flex-1 space-y-3">
+                  <label className="block text-[14px] font-medium">Título
+                    <input className={`${campo(ec.antesDePedir && !item.titulo.trim() ? ec.antesDePedir : undefined)} mt-1 font-normal`} value={item.titulo} maxLength={60} onChange={(e) => mudarItem(i, 'titulo', e.target.value)} />
+                  </label>
+                  <label className="block text-[14px] font-medium">Texto
+                    <textarea className={`${campo(ec.antesDePedir && !item.texto.trim() ? ec.antesDePedir : undefined)} mt-1 h-24 py-3 font-normal leading-relaxed`} value={item.texto} maxLength={800} onChange={(e) => mudarItem(i, 'texto', e.target.value)} />
+                  </label>
+                </div>
+                <button type="button" onClick={() => setL({ ...l, antesDePedir: l.antesDePedir.filter((_, j) => j !== i) })} aria-label={`Tirar o item ${item.titulo || i + 1}`} className="grid size-11 shrink-0 place-items-center rounded-full text-suave"><X size={16} /></button>
+              </li>
+            ))}
+          </ul>
+          {l.antesDePedir.length < MAX_ANTES_DE_PEDIR && (
+            <button type="button" onClick={() => setL({ ...l, antesDePedir: [...l.antesDePedir, { titulo: '', texto: '' }] })} className={`${l.antesDePedir.length ? 'mt-3' : ''} inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-linha px-4 text-[15px] font-semibold text-suave`}>
+              <Plus size={18} /> Adicionar item
+            </button>
+          )}
+          <AvisoErro texto={ec.antesDePedir} />
+        </Secao>
       </div>
 
       <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} />
@@ -166,6 +193,11 @@ function Secao({ titulo, ajuda, children }: { titulo: string; ajuda?: string; ch
       <div className="min-w-0">{children}</div>
     </section>
   );
+}
+
+// Tira espaços e descarta itens totalmente vazios.
+function limparItens(l: Loja): Loja['antesDePedir'] {
+  return l.antesDePedir.map((i) => ({ titulo: i.titulo.trim(), texto: i.texto.trim() })).filter((i) => i.titulo || i.texto);
 }
 
 function limparPortas(l: Loja): Loja['portas'] {

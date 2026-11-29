@@ -1,6 +1,6 @@
 import { Plus } from '@phosphor-icons/react';
 import { useState } from 'react';
-import { ANTES_DE_PEDIR_PADRAO, loja } from '../lib/loja';
+import { ehAntesDePedirPadrao, loja } from '../lib/loja';
 import { useUI } from '../store/ui';
 
 
@@ -13,7 +13,7 @@ export function AntesDePedir() {
     <section id="antes-de-pedir" className="mx-auto mt-12 max-w-[1240px] px-4 md:mt-16 md:px-6">
       <div>
         <h2 className="titulo text-[24px] md:text-[32px]">Antes de pedir</h2>
-        {itens === ANTES_DE_PEDIR_PADRAO && <p className="mt-1 text-[15px] text-suave">Garantia, cuidados e cores.</p>}
+        {ehAntesDePedirPadrao(itens) && <p className="mt-1 text-[15px] text-suave">Garantia, cuidados e cores.</p>}
       </div>
       <ul className="mt-3 divide-y divide-linha border-y border-linha">
         {itens.map((item, i) => {

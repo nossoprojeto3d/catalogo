@@ -7,6 +7,7 @@ import { useRota } from './hooks/useRota';
 import { useLista } from './store/lista';
 import { useAlgumPainelAberto, useUI } from './store/ui';
 import { AntesDePedir } from './components/AntesDePedir';
+import { AvisoDono } from './components/AvisoDono';
 import { Busca } from './components/Busca';
 import { CompraRapida } from './components/CompraRapida';
 import { ListaPedido } from './components/ListaPedido';
@@ -62,6 +63,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-fundo">
+      <AvisoDono />
       <Navegacao />
       <main className="flex-1">
         {pagina.tipo === 'inicio' && <PaginaInicio />}

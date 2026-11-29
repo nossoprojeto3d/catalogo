@@ -30,7 +30,7 @@ export function Rodape() {
               <InstagramLogo size={20} /> @{instagram}
             </a>
           )}
-          <a href={`${import.meta.env.BASE_URL}painel/`} rel="nofollow" className="inline-flex min-h-11 items-center text-[13px] font-normal underline-offset-2 hover:underline">
+          <a id="area-da-loja" href={`${import.meta.env.BASE_URL}painel/`} rel="nofollow" className="inline-flex min-h-11 items-center rounded-full text-[13px] font-normal underline-offset-2 transition-[box-shadow,padding] duration-300 hover:underline data-[destaque]:bg-superficie data-[destaque]:px-3 data-[destaque]:font-semibold data-[destaque]:text-texto data-[destaque]:shadow-lg data-[destaque]:ring-4 data-[destaque]:ring-superficie/50">
             Área da loja
           </a>
         </div>

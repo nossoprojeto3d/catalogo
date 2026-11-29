@@ -33,3 +33,17 @@ describe('loja nova', () => {
     expect(msg).toContain('lucca@gmail.com');
   });
 });
+
+describe('aba Loja', () => {
+  it('Instagram é opcional e o Antes de pedir pede título e texto juntos', async () => {
+    const { errosDaLoja } = await import('./banners');
+    const { completarLoja, ehAntesDePedirPadrao, ANTES_DE_PEDIR_PADRAO } = await import('../lib/loja');
+    const base = completarLoja({ whatsapp: '5534996562348', instagram: '' });
+    expect(errosDaLoja(base)).toEqual({});
+    expect(errosDaLoja({ ...base, instagram: 'tem espaço' }).instagram).toBeTruthy();
+    expect(errosDaLoja({ ...base, antesDePedir: [{ titulo: 'Garantia', texto: ' ' }] }).antesDePedir).toBeTruthy();
+    expect(errosDaLoja({ ...base, antesDePedir: [{ titulo: '', texto: '' }] }).antesDePedir).toBeUndefined();
+    // Depois de salvo, o arquivo traz uma cópia: continua reconhecido como o texto da Nosso Projeto.
+    expect(ehAntesDePedirPadrao(JSON.parse(JSON.stringify(ANTES_DE_PEDIR_PADRAO)))).toBe(true);
+  });
+});
