@@ -47,3 +47,15 @@ describe('aba Loja', () => {
     expect(ehAntesDePedirPadrao(JSON.parse(JSON.stringify(ANTES_DE_PEDIR_PADRAO)))).toBe(true);
   });
 });
+
+describe('primeira entrada no painel', () => {
+  it('abre na Identidade só enquanto logo e cores são as do modelo', async () => {
+    const { marcaDoModelo } = await import('../lib/marca');
+    const modelo = { nome: 'Loja Teste', corBarra: '#23261c', corDestaque: '#c6f432', logo: 'logo.svg', proporcao: 1 };
+    expect(marcaDoModelo(modelo)).toBe(true);
+    expect(marcaDoModelo({ ...modelo, corBarra: '#ff0000' })).toBe(false);
+    expect(marcaDoModelo({ ...modelo, logo: 'marca/logo-123.svg' })).toBe(false);
+    // A Nosso Projeto (padrão) nunca cai nessa regra.
+    expect(marcaDoModelo({})).toBe(false);
+  });
+});

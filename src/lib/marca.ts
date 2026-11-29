@@ -29,6 +29,14 @@ export const MARCA_PADRAO: Marca = {
   favicon: 'favicon.png',
 };
 
+// Logo e cores com que o modelo de loja (nossoprojeto3d/catalogo-modelo) chega. O nome não
+// conta: a criação da loja já troca. Enquanto for assim, o dono ainda não pôs a marca dele.
+export const MARCA_DO_MODELO = { corBarra: '#23261c', corDestaque: '#c6f432', logo: 'logo.svg', proporcao: 1 };
+export function marcaDoModelo(parcial?: Partial<Marca> | null) {
+  const m = completarMarca(parcial);
+  return m.corBarra === MARCA_DO_MODELO.corBarra && m.corDestaque === MARCA_DO_MODELO.corDestaque && m.logo === MARCA_DO_MODELO.logo && m.proporcao === MARCA_DO_MODELO.proporcao;
+}
+
 export const PASTA_MARCA = 'marca';
 export const NOME_MAXIMO = 40;
 
