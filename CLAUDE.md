@@ -47,9 +47,9 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
   - Banco: a tabela `catalogo_lojas` tem slug, nome, repo, `dono_email` e `dono_id`, com a linha `catalogo` já cadastrada. `catalogo_entrar(loja)` substitui a antiga `catalogo_pedir_acesso`: devolve `{ membro, pode }` e aprova sozinho o dono pelo e-mail cadastrado. `catalogo_privado.pode_editar(loja, quem)` confere o acesso.
   - Funções: `catalogo-github` recebe `loja` e grava só no repo dessa loja, se quem chama é o dono ou o admin. `catalogo-lojas` (só o admin) cria a loja: gera o repo, liga o Pages, grava nome e WhatsApp e cadastra o Gmail do dono.
   - A chave `GITHUB_TOKEN` precisa acessar todos os repositórios, com Administration, Contents e Pages em leitura e escrita.
+  - Tela Lojas (`Lojas.tsx`, opção A de 29/11/2026): só o admin vê, pelo ícone de prédio no topo. Mostra a lista com Ver site e Painel, e o botão Nova loja abre a ficha (nome, endereço, Gmail, WhatsApp, Instagram). Ao criar, aparece a mensagem com os links para mandar ao dono pelo WhatsApp ou copiar.
   - Build: `scripts/plugin-loja.ts` troca o nome, o endereço e o WhatsApp no HTML pelo da loja que está sendo montada.
   - Ainda falta:
-    - a tela Lojas no painel do admin;
     - avisar os repos das lojas quando este código muda (hoje eles remontam uma vez por dia);
     - a política de privacidade, para publicar o app do Google (em teste, só contas de teste entram);
     - domínio próprio por loja.

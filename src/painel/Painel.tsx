@@ -13,6 +13,7 @@ import { aplicarMarca, completarMarca, desenhoDaLogo, type DesenhoLogo } from '.
 import { tipoDaImagem } from '../demo';
 import { imagemDemo } from '../demo';
 import { AvisoPedidos, Sino, TelaCadastros, useCadastros } from './Cadastros';
+import { BotaoLojas, TelaLojas } from './Lojas';
 import { primeiroNome } from './nuvem';
 import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
@@ -28,7 +29,7 @@ const MSG_MARCA_MUDOU = 'Outra pessoa alterou a identidade agora há pouco. Reca
 const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU, MSG_MARCA_MUDOU];
 
 type Aba = 'pecas' | 'banners' | 'loja' | 'identidade';
-type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null } | { tipo: 'cadastros' };
+type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null } | { tipo: 'cadastros' } | { tipo: 'lojas' };
 
 const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
   { valor: 'pecas', nome: 'Peças', icone: <Package size={18} /> },
@@ -122,13 +123,15 @@ export function Painel({ conta }: { conta?: Conta }) {
   };
   const abrir = (codigo: string | null) => abrirTela({ tipo: 'ficha', codigo });
   const abrirBanner = (id: string | null) => abrirTela({ tipo: 'banner', id });
-  const abrirCadastros = () => {
-    if (tela.tipo === 'cadastros') return;
-    if (tela.tipo !== 'lista' && alterado.current && !confirm('Sair sem salvar as alterações?')) return;
-    if (tela.tipo === 'lista') abrirTela({ tipo: 'cadastros' });
-    else { alterado.current = false; setTela({ tipo: 'cadastros' }); scrollTo(0, 0); }
-    void cadastros.recarregar();
+  // Telas do administrador (Cadastros e Lojas): abrem por cima da lista, de qualquer tela.
+  const abrirTelaAdmin = (tipo: 'cadastros' | 'lojas') => {
+    if (tela.tipo === tipo) return false;
+    if (tela.tipo !== 'lista' && alterado.current && !confirm('Sair sem salvar as alterações?')) return false;
+    if (tela.tipo === 'lista') abrirTela({ tipo });
+    else { alterado.current = false; setTela({ tipo }); scrollTo(0, 0); }
+    return true;
   };
+  const abrirCadastros = () => { if (abrirTelaAdmin('cadastros')) void cadastros.recarregar(); };
 
   useEffect(() => {
     if (tela.tipo === 'lista') scrollTo(0, rolagemDaLista.current);
@@ -315,7 +318,12 @@ export function Painel({ conta }: { conta?: Conta }) {
     void carregar();
   };
 
-  const sino = conta?.membro.admin ? <Sino pendentes={cadastros.pendentes.length} abrir={abrirCadastros} /> : undefined;
+  const sino = conta?.membro.admin ? (
+    <>
+      <BotaoLojas abrir={() => abrirTelaAdmin('lojas')} />
+      <Sino pendentes={cadastros.pendentes.length} abrir={abrirCadastros} />
+    </>
+  ) : undefined;
 
   const emEdicao = tela.tipo === 'ficha' && dados ? (tela.codigo ? acharPeca(dados.arquivo, tela.codigo) : null) : null;
   const bannerEmEdicao = tela.tipo === 'banner' && dados && tela.id ? dados.arquivo.banners?.find((b) => b.id === tela.id) ?? null : null;
@@ -328,6 +336,8 @@ export function Painel({ conta }: { conta?: Conta }) {
       logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
       {tela.tipo === 'cadastros' ? (
         <TelaCadastros cadastros={cadastros} voltar={fecharFicha} />
+      ) : tela.tipo === 'lojas' ? (
+        <TelaLojas voltar={fecharFicha} />
       ) : erroCarga && !dados ? (
         <main className="mx-auto max-w-md px-4 py-12 text-center">
           <p role="alert" className="text-[15px] text-suave">{erroCarga}</p>
@@ -388,7 +398,7 @@ function Moldura({ sair, temAlteracao, logo, sino, children }: { sair?: () => vo
         <div className="mx-auto flex h-14 max-w-5xl items-center justify-between px-4 md:px-6">
         <span className="flex items-center gap-2.5">
           <Logo className="h-8" desenho={logo} />
-          <span className="titulo text-[17px]">Painel</span>
+          <span className="titulo text-[17px] max-[399px]:hidden">Painel</span>
         </span>
         <span className="-mr-2 flex items-center gap-1">
           <a

@@ -63,3 +63,32 @@ export async function decidir(alvo: string, nova: Situacao): Promise<Membro> {
 }
 
 export const primeiroNome = (m: Pick<Membro, 'nome' | 'email'>) => m.nome.trim().split(/\s+/)[0] || m.email.split('@')[0];
+
+/* ---------- lojas (só o administrador) ---------- */
+
+export type Loja = { slug: string; nome: string; repo: string; dono_email: string; dono_id: string | null; criada_em: string };
+export type LojaNova = { nome: string; slug: string; email: string; whatsapp: string; instagram: string };
+export type LojaCriada = { slug: string; site: string; painel: string };
+
+export const siteDaLoja = (slug: string) => `https://nossoprojeto3d.com.br/${slug}/`;
+
+// Endereço a partir do nome: "Loja do Lucca!" -> "loja-do-lucca".
+export const enderecoDoNome = (nome: string) =>
+  nome.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+/, '').slice(0, 30).replace(/-+$/, '');
+
+export async function listarLojas(): Promise<Loja[]> {
+  const { data, error } = await nuvem.from('catalogo_lojas').select('*').order('criada_em');
+  if (error) throw new Error('Não foi possível carregar as lojas.');
+  return data as Loja[];
+}
+
+// Cria o repositório, liga o site e cadastra o dono (função catalogo-lojas). Leva de 10 a 40 segundos.
+export async function criarLoja(loja: LojaNova): Promise<LojaCriada> {
+  const { data, error } = await nuvem.functions.invoke('catalogo-lojas', { body: loja });
+  if (error) {
+    const resposta = (error as { context?: Response }).context;
+    const corpo = resposta ? await resposta.json().catch(() => null) : null;
+    throw new Error(corpo?.erro ?? 'Não foi possível criar a loja. Verifique a internet e tente de novo.');
+  }
+  return data as LojaCriada;
+}
