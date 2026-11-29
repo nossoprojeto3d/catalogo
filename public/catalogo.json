@@ -931,5 +931,43 @@
         }
       ]
     }
-  ]
+  ],
+  "loja": {
+    "whatsapp": "5562993152843",
+    "instagram": "nossoprojeto3d",
+    "portas": {
+      "voce": {
+        "titulo": "Para você ou para presentear",
+        "texto": "Uma ou mais peças.",
+        "acao": "Ver peças!"
+      },
+      "brindes": {
+        "titulo": "Brindes para seus clientes",
+        "texto": "Combos de 10, 30 e 50 unidades.",
+        "acao": "Ver combos"
+      }
+    },
+    "rodape": {
+      "regiao": "Atendemos Goiânia e região",
+      "envio": "Enviamos para todo o Brasil"
+    },
+    "categoriasBrindes": [
+      "Brindes"
+    ],
+    "combos": [
+      {
+        "quantidade": 10,
+        "desconto": 5
+      },
+      {
+        "quantidade": 30,
+        "desconto": 10
+      },
+      {
+        "quantidade": 50,
+        "desconto": 15
+      }
+    ],
+    "avisos": []
+  }
 }
