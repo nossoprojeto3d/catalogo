@@ -16,12 +16,14 @@ type Props = {
   salvar: (original: Loja, loja: Loja) => Promise<void>;
   recarregar: () => void;
   avisarAlterado: (alterado: boolean) => void;
+  // Volta ao último salvo (o Painel recria a tela).
+  descartar: () => void;
 };
 
 // Número digitado no campo: vazio vira 0, para o erro aparecer no lugar certo.
 const numero = (texto: string) => Number(texto.replace(/\D/g, '')) || 0;
 
-export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado }: Props) {
+export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descartar }: Props) {
   const inicial = useMemo(() => completarLoja(arquivo.loja), [arquivo]);
   const [l, setL] = useState<Loja>(inicial);
   const [tentou, setTentou] = useState(false);
@@ -177,7 +179,7 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado }: Prop
         </Secao>
       </div>
 
-      <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} />
+      <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} descartar={descartar} />
     </main>
   );
 }

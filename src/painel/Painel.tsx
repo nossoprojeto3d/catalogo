@@ -55,6 +55,9 @@ export function Painel({ conta }: { conta?: Conta }) {
   const alterado = useRef(false);
 
   const avisarAlterado = useCallback((v: boolean) => { alterado.current = v; }, []);
+  // Descartar: recria a tela em edição a partir do último salvo (muda a `key`).
+  const [rodada, setRodada] = useState(0);
+  const descartar = useCallback(() => { alterado.current = false; setRodada((r) => r + 1); }, []);
   const cadastros = useCadastros(!!conta?.membro.admin);
 
   // Regras de combos e brindes da ficha seguem a loja do arquivo aberto.
@@ -364,12 +367,13 @@ export function Painel({ conta }: { conta?: Conta }) {
           {aba === 'pecas' && <AvisoPedidos pendentes={cadastros.pendentes} mudar={cadastros.mudar} verTodos={abrirCadastros} />}
           {aba === 'pecas' && <Lista nome={nome} arquivo={dados.arquivo} urlFoto={urlFoto} abrir={abrir} atualizar={() => void carregar()} atualizando={atualizando} filtros={filtros} mudarFiltros={setFiltros} />}
           {aba === 'banners' && <ListaBanners arquivo={dados.arquivo} foto={urlFoto} abrir={abrirBanner} mover={mudarOrdem} />}
-          {aba === 'identidade' && <IdentidadePainel key={dados.shaCommit} arquivo={dados.arquivo} urlImagem={urlImagem} salvar={salvarMarca} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
-          {aba === 'loja' && <LojaPainel key={dados.shaCommit} arquivo={dados.arquivo} salvar={salvarLoja} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
+          {aba === 'identidade' && <IdentidadePainel key={`${dados.shaCommit}-${rodada}`} descartar={descartar} arquivo={dados.arquivo} urlImagem={urlImagem} salvar={salvarMarca} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
+          {aba === 'loja' && <LojaPainel key={`${dados.shaCommit}-${rodada}`} descartar={descartar} arquivo={dados.arquivo} salvar={salvarLoja} recarregar={() => void carregar()} avisarAlterado={avisarAlterado} />}
         </>
       ) : tela.tipo === 'banner' ? (
         <FichaBanner
-          key={tela.id ?? 'novo'}
+          key={`${tela.id ?? 'novo'}-${rodada}`}
+          descartar={descartar}
           inicial={bannerEmEdicao}
           arquivo={dados.arquivo}
           foto={urlFoto}
@@ -381,7 +385,8 @@ export function Painel({ conta }: { conta?: Conta }) {
         />
       ) : (
         <Ficha
-          key={tela.codigo ?? 'nova'}
+          key={`${tela.codigo ?? 'nova'}-${rodada}`}
+          descartar={descartar}
           inicial={emEdicao}
           arquivo={dados.arquivo}
           urlFoto={tela.codigo ? urlFoto(tela.codigo) : null}

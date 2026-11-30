@@ -1,12 +1,12 @@
 import { ArrowLeft, Copy, DownloadSimple, ImageSquare, Plus, ShoppingBag, Trash, WarningCircle, X } from '@phosphor-icons/react';
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Botao } from '../components/Botoes';
 import type { ArquivoCatalogo, Peca, Versao } from '../lib/catalogo';
 import { descontoDoCombo, ehCategoriaDeBrindes, listarQuantidades, quantidadesCombo } from '../lib/loja';
 import { corDaBolinha } from '../lib/cores';
 import { paraNumero, textoPreco } from '../lib/preco';
 import { CAMPO, ROTULO } from './estilos';
+import { BotoesSalvar } from './BotoesSalvar';
 import { carregarImagem, prepararFoto } from './foto';
 import { ErroPainel } from './github';
 import { errosPorCampo, limparVersoes, menorPreco, normalizarPreco, type ErrosPorCampo, type Localizada } from './pecas';
@@ -45,6 +45,8 @@ type Props = {
   voltar: () => void;
   recarregar: () => void;
   avisarAlterado: (alterado: boolean) => void;
+  // Volta ao último salvo (o Painel recria a ficha).
+  descartar: () => void;
 };
 
 // Valor que a planilha já usava para marcar queridinho sem posição definida.
@@ -106,7 +108,7 @@ function PreviaDoCard({ nome, preco, aPartirDe, esgotada, cores, ehBrinde, foto,
 
 export type FotoNova = { url: string; img: HTMLImageElement; x: number; y: number };
 
-export function Ficha({ inicial, arquivo, urlFoto, salvar, apagar, voltar, recarregar, avisarAlterado }: Props) {
+export function Ficha({ inicial, arquivo, urlFoto, salvar, apagar, voltar, recarregar, avisarAlterado, descartar }: Props) {
   const p = inicial?.peca;
   const [nome, setNome] = useState(p?.nome ?? '');
   const [preco, setPreco] = useState(p?.preco ?? '');
@@ -470,11 +472,7 @@ export function Ficha({ inicial, arquivo, urlFoto, salvar, apagar, voltar, recar
               {conflito && <button type="button" onClick={recarregar} className="mt-1 min-h-11 font-semibold underline">Recarregar a lista</button>}
             </div>
           )}
-          <div className="md:flex md:justify-end">
-            <Botao type="button" className="w-full disabled:opacity-50 md:w-72" onClick={enviar} disabled={ocupado || !alterado}>
-              {ocupado ? 'Salvando...' : alterado ? 'Salvar no site' : 'Nenhuma alteração'}
-            </Botao>
-          </div>
+          <BotoesSalvar ocupado={ocupado} alterado={alterado} salvar={() => void enviar()} descartar={descartar} />
         </div>
       </div>
     </main>

@@ -20,11 +20,13 @@ type Props = {
   salvar: (pedido: PedidoMarca) => Promise<void>;
   recarregar: () => void;
   avisarAlterado: (alterado: boolean) => void;
+  // Volta ao último salvo (o Painel recria a tela).
+  descartar: () => void;
 };
 
 type Tela = 'computador' | 'celular';
 
-export function IdentidadePainel({ arquivo, urlImagem, salvar, recarregar, avisarAlterado }: Props) {
+export function IdentidadePainel({ arquivo, urlImagem, salvar, recarregar, avisarAlterado, descartar }: Props) {
   const inicial = useMemo(() => completarMarca(arquivo.marca), [arquivo]);
   const [m, setM] = useState<Marca>(inicial);
   const [logo, setLogo] = useState<LogoPreparada | null>(null);
@@ -188,7 +190,7 @@ export function IdentidadePainel({ arquivo, urlImagem, salvar, recarregar, avisa
         </section>
       </div>
 
-      <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} />
+      <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} descartar={descartar} />
     </main>
   );
 }

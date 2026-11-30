@@ -1,13 +1,13 @@
 import { ArrowDown, ArrowLeft, ArrowUp, MagnifyingGlass, Plus, Trash, X } from '@phosphor-icons/react';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { Botao } from '../components/Botoes';
 import { ArteBanner } from '../components/ArteBanner';
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
 import { alturaDoBanner, completarBanner, destinoDisponivel, ehCategoriaDeBrindes, FOTOS_DO_MODELO, nomeDoDestino, novoId, type Banner, type ModeloBanner } from '../lib/loja';
 import { ROTULO } from './estilos';
 import { bannerSemErros, bannerVazio, errosDoBanner, limparBanner, type ErrosDoBanner } from './banners';
 import { Aviso, campo, Interruptor } from './Ficha';
+import { BotoesSalvar } from './BotoesSalvar';
 import { ErroPainel } from './github';
 import { CampoCor } from './IdentidadePainel';
 
@@ -127,6 +127,8 @@ type PropsFicha = {
   voltar: () => void;
   recarregar: () => void;
   avisarAlterado: (alterado: boolean) => void;
+  // Volta ao último salvo (o Painel recria a ficha).
+  descartar: () => void;
 };
 
 const MODELOS: { valor: ModeloBanner; nome: string }[] = [
@@ -142,7 +144,7 @@ const FUNDOS = [
   { cor: '#c6f432', nome: 'Limão' },
 ];
 
-export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, recarregar, avisarAlterado }: PropsFicha) {
+export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, recarregar, avisarAlterado, descartar }: PropsFicha) {
   const [b, setB] = useState<Banner>(() => (inicial ? completarBanner(inicial) : bannerVazio(novoId('banner'))));
   const [erros, setErros] = useState<string[]>([]);
   const [conflito, setConflito] = useState(false);
@@ -321,7 +323,7 @@ export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, re
         </div>
       </div>
 
-      <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} />
+      <BarraSalvar erros={erros} conflito={conflito} recarregar={recarregar} ocupado={ocupado} alterado={alterado} salvar={enviar} descartar={descartar} />
     </main>
   );
 }
@@ -370,7 +372,9 @@ function EscolherPeca({ arquivo, foto, escolhida, escolher, fechar }: { arquivo:
   );
 }
 
-export function BarraSalvar({ erros, conflito, recarregar, ocupado, alterado, salvar }: { erros: string[]; conflito: boolean; recarregar: () => void; ocupado: boolean; alterado: boolean; salvar: () => void }) {
+// Barra fixa embaixo: Salvar e, quando há alteração, Descartar (opção A de 30/11/2026), que volta
+// tudo ao último salvo na hora, sem perguntar e sem mexer no site.
+export function BarraSalvar({ erros, conflito, recarregar, ocupado, alterado, salvar, descartar }: { erros: string[]; conflito: boolean; recarregar: () => void; ocupado: boolean; alterado: boolean; salvar: () => void; descartar: () => void }) {
   return (
     <div className="fixed inset-x-0 bottom-0 z-10 border-t border-linha bg-fundo px-4 pb-[max(12px,env(safe-area-inset-bottom))] pt-3 md:px-0">
       <div className="mx-auto max-w-5xl md:px-6">
@@ -380,12 +384,9 @@ export function BarraSalvar({ erros, conflito, recarregar, ocupado, alterado, sa
             {conflito && <button type="button" onClick={recarregar} className="mt-1 min-h-11 font-semibold underline">Recarregar</button>}
           </div>
         )}
-        <div className="md:flex md:justify-end">
-          <Botao type="button" className="w-full disabled:opacity-50 md:w-72" onClick={salvar} disabled={ocupado || !alterado}>
-            {ocupado ? 'Salvando...' : alterado ? 'Salvar no site' : 'Nenhuma alteração'}
-          </Botao>
-        </div>
+        <BotoesSalvar ocupado={ocupado} alterado={alterado} salvar={salvar} descartar={descartar} />
       </div>
     </div>
   );
 }
+

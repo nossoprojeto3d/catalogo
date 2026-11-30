@@ -63,6 +63,7 @@ Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `
   - Login: botão oficial do Google (Google Identity Services, `BotaoDoGoogle` em `Portao.tsx`, `signInWithIdToken` com nonce), que mostra o endereço do site em vez do Supabase. Origens liberadas no cliente OAuth: `https://nossoprojeto3d.com.br`, `http://localhost:5173` e `http://localhost`. Se o script do Google não carregar, cai no login antigo por redirecionamento.
   - Ainda falta (não impede vender): nada obrigatório; ideias: aviso de vencimento antes de bloquear.
 - O administrador vê um sino com o número de pedidos no topo do painel (também antes de destrancar a chave) e um aviso no topo da aba Peças; a tela Cadastros tem Pendentes, Aprovados e Recusados. `npm run dev:demo` pula o login.
+- Barra de salvar (peça, banner, Loja, Identidade): "Descartar" aparece ao lado de "Salvar no site" quando há alteração (opção A de 30/11/2026, `BotoesSalvar.tsx`) e volta ao último salvo na hora, recriando a tela (o Painel muda a `key` com `rodada`).
 - Se duas pessoas salvam peças diferentes, as duas alterações ficam. Se for a mesma peça, o painel avisa e não grava por cima.
 - Tela do painel (opção escolhida pelo usuário em 05/11/2026): saudação, resumo clicável (peças, esgotadas, sem foto, queridinhos), Nova peça, busca, pílulas de categoria e etiquetas na lista. A ficha é em blocos, com prévia ao vivo do card; no computador, duas colunas. Mudança de layout aqui também passa pelos 3 rascunhos.
 - Pedido pelo WhatsApp. Não tem carrinho, pagamento nem cadastro.
