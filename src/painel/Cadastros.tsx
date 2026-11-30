@@ -149,7 +149,7 @@ export function TelaCadastros({ cadastros, voltar }: { cadastros: Cadastros; vol
   const lista = membros.filter((m) => m.situacao === grupo);
 
   return (
-    <main className="mx-auto w-full max-w-2xl px-4 pb-16 pt-3 md:px-6">
+    <main className="mx-auto w-full max-w-5xl px-4 pb-16 pt-3 md:px-6">
       <div className="flex items-center justify-between">
         <button type="button" onClick={voltar} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-semibold">
           <ArrowLeft size={20} /> Voltar
@@ -161,11 +161,11 @@ export function TelaCadastros({ cadastros, voltar }: { cadastros: Cadastros; vol
       <h1 className="titulo mt-2 text-[28px]">Cadastros</h1>
       <p className="mt-1 text-[15px] leading-relaxed text-suave">Só quem você aprovar consegue abrir o painel.</p>
 
-      <div role="tablist" aria-label="Situação" className="mt-4 flex rounded-full bg-superficie p-1 ring-1 ring-linha">
+      <div role="tablist" aria-label="Situação" className="mt-4 flex rounded-full bg-superficie p-1 ring-1 ring-linha md:w-fit">
         {GRUPOS.map((g) => {
           const n = membros.filter((m) => m.situacao === g.valor).length;
           return (
-            <button key={g.valor} type="button" role="tab" aria-selected={grupo === g.valor} onClick={() => setGrupo(g.valor)} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full px-1 text-[15px] font-semibold ${grupo === g.valor ? 'bg-acento text-sobre-acento' : 'text-texto'}`}>
+            <button key={g.valor} type="button" role="tab" aria-selected={grupo === g.valor} onClick={() => setGrupo(g.valor)} className={`inline-flex min-h-11 flex-1 items-center justify-center gap-1 rounded-full px-1 text-[15px] font-semibold md:flex-none md:px-6 ${grupo === g.valor ? 'bg-acento text-sobre-acento' : 'text-texto'}`}>
               {g.nome}<span className="tabular-nums opacity-70">{n ? ` ${n}` : ''}</span>
             </button>
           );
