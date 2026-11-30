@@ -1,9 +1,10 @@
-import { ArrowLeft, ArrowSquareOut, ArrowsClockwise, Buildings, CaretRight, CheckCircle, Copy, Lock, LockOpen, Plus, Trash } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowSquareOut, ArrowsClockwise, Buildings, CaretRight, Check, CheckCircle, Copy, Lock, LockOpen, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Botao, BotaoLink, IconeWhats } from '../components/Botoes';
 import { CAMPO, ROTULO } from './estilos';
-import { apagarLoja, bloquearLoja, criarLoja, enderecoDoNome, listarLojas, mudarDominio, siteDaLoja, type Loja, type LojaCriada, type LojaNova } from './nuvem';
+import { avisosDaCobranca, cobrancaVazia, dataCurta, hojeLocal, lerValor, mesSeguinte, valorEmReais, type Aviso, type Cobranca } from './cobranca';
+import { apagarLoja, bloquearLoja, criarLoja, enderecoDoNome, listarCobrancas, listarLojas, mudarDominio, salvarCobranca, siteDaLoja, type Loja, type LojaCriada, type LojaNova } from './nuvem';
 
 // Tela Lojas do administrador (opção A de 29/11/2026): lista das lojas e botão que abre a ficha de loja nova.
 // Tocar numa loja abre a ficha dela (opção B de 29/11/2026): links, domínio, bloqueio e, separado, apagar.
@@ -21,6 +22,8 @@ export function BotaoLojas({ abrir }: { abrir: () => void }) {
 
 export function TelaLojas({ voltar }: { voltar: () => void }) {
   const [lojas, setLojas] = useState<Loja[]>([]);
+  // Lembretes de cobrança por loja (cartão Cobrança da ficha e selo da lista, opção A de 29/11/2026).
+  const [cobrancas, setCobrancas] = useState<Map<string, Cobranca>>(new Map());
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [modo, setModo] = useState<Modo>({ tipo: 'lista' });
@@ -29,7 +32,9 @@ export function TelaLojas({ voltar }: { voltar: () => void }) {
     setCarregando(true);
     setErro('');
     try {
-      setLojas(await listarLojas());
+      const [lista, contas] = await Promise.all([listarLojas(), listarCobrancas().catch(() => [] as Cobranca[])]);
+      setLojas(lista);
+      setCobrancas(new Map(contas.map((c) => [c.slug, c])));
     } catch (falha) {
       setErro(falha instanceof Error ? falha.message : 'Não foi possível carregar as lojas.');
     } finally {
@@ -56,6 +61,8 @@ export function TelaLojas({ voltar }: { voltar: () => void }) {
       <FichaDaLoja
         key={aberta.slug}
         loja={aberta}
+        cobranca={cobrancas.get(aberta.slug)}
+        salvouCobranca={(c) => setCobrancas((m) => new Map(m).set(c.slug, c))}
         voltar={() => irPara({ tipo: 'lista' })}
         mudou={(nova) => setLojas((todas) => todas.map((l) => (l.slug === nova.slug ? nova : l)))}
         apagada={() => { setLojas((todas) => todas.filter((l) => l.slug !== aberta.slug)); irPara({ tipo: 'lista' }); }}
@@ -83,7 +90,7 @@ export function TelaLojas({ voltar }: { voltar: () => void }) {
           <p role="status" className="mt-8 text-center text-[15px] text-suave">Carregando...</p>
         ) : (
           <ul className="mt-4 divide-y divide-linha md:space-y-1 md:divide-y-0">
-            {lojas.map((l) => <LinhaLoja key={l.slug} loja={l} ativa={aberta?.slug === l.slug} abrir={() => irPara({ tipo: 'loja', slug: l.slug })} />)}
+            {lojas.map((l) => <LinhaLoja key={l.slug} loja={l} cobranca={cobrancas.get(l.slug)} ativa={aberta?.slug === l.slug} abrir={() => irPara({ tipo: 'loja', slug: l.slug })} />)}
           </ul>
         )}
       </div>
@@ -99,20 +106,34 @@ const LINK = 'inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[
 const LOJA_DA_CASA = 'catalogo';
 const endereco = (l: Loja) => siteDaLoja(l).replace(/^https:\/\//, '').replace(/\/$/, '');
 
-function Selo({ loja }: { loja: Loja }) {
-  if (loja.bloqueada) return <span className="shrink-0 rounded-full bg-red-100 px-2.5 py-0.5 text-[13px] font-semibold text-red-800">Bloqueada</span>;
-  if (!loja.dono_id) return <span className="shrink-0 rounded-full bg-superficie-2 px-2.5 py-0.5 text-[13px] font-medium text-suave">Dono não entrou</span>;
+const SELO = 'shrink-0 rounded-full px-2.5 py-0.5 text-[13px] font-semibold';
+const COR_DO_AVISO: Record<Aviso['tom'], string> = {
+  atrasada: 'bg-red-100 text-red-800',
+  perto: 'bg-amber-100 text-amber-900',
+  cortesia: 'bg-emerald-100 text-emerald-900',
+};
+
+function SeloAviso({ aviso }: { aviso: Aviso }) {
+  return <span className={`${SELO} ${COR_DO_AVISO[aviso.tom]}`}>{aviso.texto}</span>;
+}
+
+// Um selo só, o mais importante: bloqueada, depois a cobrança mais urgente, depois "dono não entrou".
+function Selo({ loja, cobranca }: { loja: Loja; cobranca?: Cobranca }) {
+  if (loja.bloqueada) return <span className={`${SELO} bg-red-100 text-red-800`}>Bloqueada</span>;
+  const aviso = avisosDaCobranca(cobranca, hojeLocal(), !!loja.dominio)[0];
+  if (aviso) return <SeloAviso aviso={aviso} />;
+  if (!loja.dono_id) return <span className={`${SELO} bg-superficie-2 font-medium text-suave`}>Dono não entrou</span>;
   return null;
 }
 
-function LinhaLoja({ loja, ativa, abrir }: { loja: Loja; ativa: boolean; abrir: () => void }) {
+function LinhaLoja({ loja, cobranca, ativa, abrir }: { loja: Loja; cobranca?: Cobranca; ativa: boolean; abrir: () => void }) {
   return (
     <li>
       <button type="button" onClick={abrir} aria-current={ativa ? 'true' : undefined} className={`flex w-full items-center gap-3 py-4 text-left md:rounded-xl md:px-3 md:py-3 ${ativa ? 'md:bg-superficie md:ring-1 md:ring-linha' : 'md:hover:bg-superficie/60'}`}>
         <span className="min-w-0 flex-1">
           <span className="flex items-center gap-2">
             <span className="truncate text-[17px] font-semibold">{loja.nome}</span>
-            <Selo loja={loja} />
+            <Selo loja={loja} cobranca={cobranca} />
           </span>
           <span className="block truncate text-[14px] text-suave">{endereco(loja)} · {loja.dono_email}</span>
         </span>
@@ -129,7 +150,9 @@ const BLOCO = `mt-4 ${BLOCO_SOLTO}`;
 // Endereços do GitHub Pages para o DNS do domínio próprio.
 const IPS_DO_GITHUB = ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'];
 
-function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () => void; mudou: (l: Loja) => void; apagada: () => void }) {
+type PropsFicha = { loja: Loja; cobranca?: Cobranca; salvouCobranca: (c: Cobranca) => void; voltar: () => void; mudou: (l: Loja) => void; apagada: () => void };
+
+function FichaDaLoja({ loja, cobranca, salvouCobranca, voltar, mudou, apagada }: PropsFicha) {
   const site = siteDaLoja(loja);
   const daCasa = loja.slug === LOJA_DA_CASA;
   const [ocupado, setOcupado] = useState<'' | 'bloqueio' | 'dominio' | 'apagar'>('');
@@ -189,7 +212,7 @@ function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () 
       </button>
       <div className="mt-2 flex flex-wrap items-center gap-2 md:mt-[52px]">
         <h1 className="titulo text-[28px]">{loja.nome}</h1>
-        <Selo loja={loja} />
+        <Selo loja={loja} cobranca={cobranca} />
       </div>
 
       <section className={`${BLOCO} lg:flex lg:items-end lg:justify-between lg:gap-6`}>
@@ -205,6 +228,8 @@ function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () 
 
       {!daCasa && (
         <>
+          <CartaoCobranca loja={loja} cobranca={cobranca ?? cobrancaVazia(loja.slug)} salvou={salvouCobranca} />
+
           <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <section className={BLOCO_SOLTO}>
             <h2 className="text-[17px] font-semibold">Domínio próprio</h2>
@@ -258,6 +283,143 @@ function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () 
         </>
       )}
     </div>
+  );
+}
+
+/* ---------- cobrança: lembretes de mensalidade e domínio ---------- */
+
+function CartaoCobranca({ loja, cobranca, salvou }: { loja: Loja; cobranca: Cobranca; salvou: (c: Cobranca) => void }) {
+  const [editando, setEditando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [rascunho, setRascunho] = useState({ valor: '', vence: '', cortesia: false, dominioVence: '', anotacao: '' });
+  const [erro, setErro] = useState('');
+  const avisos = avisosDaCobranca(cobranca, hojeLocal(), !!loja.dominio);
+  const avisoMensalidade = avisos.find((a) => a.texto.startsWith('Mensalidade'));
+  const avisoDominio = avisos.find((a) => a.texto.startsWith('Domínio'));
+  const vazio = cobranca.valor === null && !cobranca.vence && !cobranca.cortesia && !cobranca.dominio_vence && !cobranca.anotacao;
+
+  const gravar = async (nova: Cobranca, aviso: string) => {
+    setSalvando(true);
+    setErro('');
+    try {
+      await salvarCobranca(nova);
+      salvou(nova);
+      toast.success(aviso);
+      return true;
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível salvar.');
+      return false;
+    } finally {
+      setSalvando(false);
+    }
+  };
+
+  const abrirEdicao = () => {
+    setRascunho({
+      valor: cobranca.valor === null ? '' : cobranca.valor.toFixed(2).replace('.', ','),
+      vence: cobranca.vence ?? '',
+      cortesia: cobranca.cortesia,
+      dominioVence: cobranca.dominio_vence ?? '',
+      anotacao: cobranca.anotacao ?? '',
+    });
+    setErro('');
+    setEditando(true);
+  };
+
+  const salvarEdicao = async () => {
+    const valor = lerValor(rascunho.valor);
+    if (Number.isNaN(valor)) return setErro('Confira o valor, como 49,90.');
+    const nova: Cobranca = { slug: loja.slug, valor, vence: rascunho.vence || null, cortesia: rascunho.cortesia, dominio_vence: rascunho.dominioVence || null, anotacao: rascunho.anotacao.trim() || null };
+    if (await gravar(nova, 'Cobrança salva.')) setEditando(false);
+  };
+
+  const marcarPaga = () => {
+    if (!cobranca.vence) return;
+    const proximo = mesSeguinte(cobranca.vence);
+    void gravar({ ...cobranca, vence: proximo }, `Paga. Próximo vencimento: ${dataCurta(proximo)}.`);
+  };
+
+  const linha = 'grid gap-1 py-3 first:pt-0 last:pb-0 sm:grid-cols-[140px_minmax(0,1fr)] sm:items-center sm:gap-4';
+
+  return (
+    <section className={BLOCO}>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-[17px] font-semibold">Cobrança</h2>
+        {!editando && (
+          <button type="button" onClick={abrirEdicao} className="-mr-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold">
+            <PencilSimple size={18} /> Editar
+          </button>
+        )}
+      </div>
+
+      {editando ? (
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <label className={ROTULO}>Valor da mensalidade <span className="font-normal text-suave">(opcional)</span>
+            <span className="relative mt-1.5 block">
+              <span className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 font-normal text-suave">R$</span>
+              <input className={`${CAMPO} pl-11 font-normal`} inputMode="decimal" placeholder="49,90" value={rascunho.valor} onChange={(e) => setRascunho({ ...rascunho, valor: e.target.value })} disabled={salvando || rascunho.cortesia} />
+            </span>
+          </label>
+          <label className={ROTULO}>Próximo vencimento <span className="font-normal text-suave">(opcional)</span>
+            <input type="date" className={`${CAMPO} mt-1.5 font-normal`} value={rascunho.vence} onChange={(e) => setRascunho({ ...rascunho, vence: e.target.value })} disabled={salvando || rascunho.cortesia} />
+          </label>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-[15px] md:col-span-2">
+            <input type="checkbox" className="size-5 accent-[var(--color-acento-escuro)]" checked={rascunho.cortesia} onChange={(e) => setRascunho({ ...rascunho, cortesia: e.target.checked })} disabled={salvando} />
+            <span><b className="font-semibold">Cortesia</b> <span className="text-suave">(catálogo de presente, sem mensalidade)</span></span>
+          </label>
+          {loja.dominio && (
+            <label className={ROTULO}>Domínio vence em <span className="font-normal text-suave">(opcional)</span>
+              <input type="date" className={`${CAMPO} mt-1.5 font-normal`} value={rascunho.dominioVence} onChange={(e) => setRascunho({ ...rascunho, dominioVence: e.target.value })} disabled={salvando} />
+            </label>
+          )}
+          <label className={`${ROTULO} md:col-span-2`}>Anotação <span className="font-normal text-suave">(opcional, só você vê)</span>
+            <textarea className={`${CAMPO} mt-1.5 h-20 py-3 font-normal leading-relaxed`} maxLength={300} placeholder="Ex.: paga por Pix todo dia 5" value={rascunho.anotacao} onChange={(e) => setRascunho({ ...rascunho, anotacao: e.target.value })} disabled={salvando} />
+          </label>
+          {erro && <p role="alert" className="text-[15px] font-medium text-red-700 md:col-span-2">{erro}</p>}
+          <div className="flex gap-2 md:col-span-2">
+            <Botao className="flex-1 md:flex-none md:px-8" disabled={salvando} onClick={() => void salvarEdicao()}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
+            <Botao tom="contorno" className="flex-1 md:flex-none md:px-8" disabled={salvando} onClick={() => setEditando(false)}>Cancelar</Botao>
+          </div>
+        </div>
+      ) : vazio ? (
+        <p className="mt-1 text-[14px] leading-relaxed text-suave">Sem lembretes. Toque em Editar para anotar o valor e o vencimento da mensalidade{loja.dominio ? ' e do domínio' : ''}.</p>
+      ) : (
+        <div className="mt-3 divide-y divide-linha text-[15px]">
+          <div className={linha}>
+            <span className="text-[13px] text-suave sm:text-[15px]">Mensalidade</span>
+            {cobranca.cortesia ? (
+              <span className="flex flex-wrap items-center gap-2"><SeloAviso aviso={{ tom: 'cortesia', texto: 'Cortesia', dias: 0 }} /> <span className="text-suave">sem mensalidade</span></span>
+            ) : (
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                <span className="font-medium">
+                  {cobranca.valor !== null ? valorEmReais(cobranca.valor) : 'Sem valor'}
+                  {cobranca.vence ? ` · vence ${dataCurta(cobranca.vence)}` : ''}
+                </span>
+                {avisoMensalidade && <SeloAviso aviso={avisoMensalidade} />}
+                {cobranca.vence && (
+                  <button type="button" onClick={marcarPaga} disabled={salvando} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-3 text-[15px] font-semibold ring-1 ring-texto/20 hover:ring-texto/50 disabled:opacity-50">
+                    <Check size={18} weight="bold" /> Paga
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
+          {loja.dominio && cobranca.dominio_vence && (
+            <div className={linha}>
+              <span className="text-[13px] text-suave sm:text-[15px]">Domínio</span>
+              <span className="flex flex-wrap items-center gap-x-3 gap-y-2"><span className="font-medium">vence {dataCurta(cobranca.dominio_vence)}</span>{avisoDominio && <SeloAviso aviso={avisoDominio} />}</span>
+            </div>
+          )}
+          {cobranca.anotacao && (
+            <div className={linha}>
+              <span className="text-[13px] text-suave sm:text-[15px]">Anotação</span>
+              <span className="whitespace-pre-line">{cobranca.anotacao}</span>
+            </div>
+          )}
+          {erro && <p role="alert" className="pt-3 text-[15px] font-medium text-red-700">{erro}</p>}
+        </div>
+      )}
+    </section>
   );
 }
 

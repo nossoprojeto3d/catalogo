@@ -1,4 +1,5 @@
 import { createClient, type Session } from '@supabase/supabase-js';
+import type { Cobranca } from './cobranca';
 
 // Projeto Supabase compartilhado com o financeiro e o Achadinhos: o catálogo usa só as
 // tabelas e funções com prefixo `catalogo_`. A chave abaixo é pública (publishable):
@@ -128,3 +129,16 @@ export const apagarLoja = (slug: string, confirmacao: string) =>
 // Liga o domínio próprio (ou volta ao endereço da Nosso Projeto, com `dominio` vazio). O site é remontado em 1 a 2 minutos.
 export const mudarDominio = (slug: string, dominio: string) =>
   chamarLojas<{ slug: string; dominio: string | null; site: string }>({ acao: 'dominio', slug, dominio }, 'Não foi possível mudar o domínio. Tente de novo.');
+
+/* ---------- lembretes de cobrança (só o administrador) ---------- */
+
+export async function listarCobrancas(): Promise<Cobranca[]> {
+  const { data, error } = await nuvem.from('catalogo_cobrancas').select('slug, valor, vence, cortesia, dominio_vence, anotacao');
+  if (error) throw new Error('Não foi possível carregar as cobranças.');
+  return (data ?? []).map((c) => ({ ...c, valor: c.valor === null ? null : Number(c.valor) })) as Cobranca[];
+}
+
+export async function salvarCobranca(c: Cobranca): Promise<void> {
+  const { error } = await nuvem.from('catalogo_cobrancas').upsert({ ...c, atualizado_em: new Date().toISOString() });
+  if (error) throw new Error('Não foi possível salvar a cobrança. Tente de novo.');
+}
