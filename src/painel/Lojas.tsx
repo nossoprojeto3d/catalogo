@@ -193,9 +193,9 @@ function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () 
       </div>
 
       <section className={`${BLOCO} lg:flex lg:items-end lg:justify-between lg:gap-6`}>
-        <dl className="grid gap-3 text-[15px] md:grid-cols-2 md:gap-x-6 lg:flex-1">
-          <div><dt className="text-[13px] text-suave">Site</dt><dd className="break-all font-medium">{endereco(loja)}</dd></div>
-          <div><dt className="text-[13px] text-suave">Gmail do dono</dt><dd className="break-all font-medium">{loja.dono_email}{!loja.dono_id && <span className="font-normal text-suave"> (ainda não entrou)</span>}</dd></div>
+        <dl className="flex min-w-0 flex-wrap gap-x-8 gap-y-3 text-[15px] lg:flex-1">
+          <div className="min-w-0"><dt className="text-[13px] text-suave">Site</dt><dd className="font-medium [overflow-wrap:anywhere]">{endereco(loja)}</dd></div>
+          <div className="min-w-0"><dt className="text-[13px] text-suave">Gmail do dono</dt><dd className="font-medium [overflow-wrap:anywhere]">{loja.dono_email}{!loja.dono_id && <span className="font-normal text-suave"> (ainda não entrou)</span>}</dd></div>
         </dl>
         <p className="mt-4 flex shrink-0 flex-wrap gap-2 lg:mt-0">
           <a href={site} target="_blank" rel="noreferrer" className={LINK}><ArrowSquareOut size={18} /> Ver site</a>
@@ -205,7 +205,7 @@ function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () 
 
       {!daCasa && (
         <>
-          <div className="mt-4 grid gap-4 lg:grid-cols-2 lg:items-start">
+          <div className="mt-4 grid gap-4 lg:grid-cols-2">
           <section className={BLOCO_SOLTO}>
             <h2 className="text-[17px] font-semibold">Domínio próprio</h2>
             <p className="mt-1 text-[14px] leading-relaxed text-suave">Opcional, pago pelo dono. Sem domínio, a loja fica em nossoprojeto3d.com.br/{loja.slug}.</p>
@@ -213,9 +213,9 @@ function FichaDaLoja({ loja, voltar, mudou, apagada }: { loja: Loja; voltar: () 
               <input className={`${CAMPO} mt-1.5 font-normal`} placeholder="lojadolucca.com.br" value={dominio} onChange={(e) => { setDominio(e.target.value); setErroDominio(''); }} autoCapitalize="none" autoComplete="off" spellCheck={false} inputMode="url" disabled={!!ocupado} />
             </label>
             {erroDominio && <p role="alert" className="mt-2 text-[15px] font-medium text-red-700">{erroDominio}</p>}
-            <div className="mt-3 flex flex-wrap gap-2">
-              <Botao className="flex-1 sm:flex-none" disabled={!!ocupado || !dominio.trim() || dominio.trim() === loja.dominio} onClick={() => void salvarDominio(dominio)}>{ocupado === 'dominio' ? 'Salvando...' : 'Salvar domínio'}</Botao>
-              {loja.dominio && <Botao tom="contorno" className="flex-1 sm:flex-none" disabled={!!ocupado} onClick={() => void salvarDominio('')}>Tirar domínio</Botao>}
+            <div className="mt-3 flex gap-2">
+              <Botao className="flex-1 px-3" disabled={!!ocupado || !dominio.trim() || dominio.trim() === loja.dominio} onClick={() => void salvarDominio(dominio)}>{ocupado === 'dominio' ? 'Salvando...' : loja.dominio ? 'Salvar' : 'Salvar domínio'}</Botao>
+              {loja.dominio && <Botao tom="contorno" className="flex-1 px-3" disabled={!!ocupado} onClick={() => void salvarDominio('')}>Tirar</Botao>}
             </div>
             <details className="mt-4 text-[14px] leading-relaxed">
               <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Como configurar o DNS (registro.br)</summary>
