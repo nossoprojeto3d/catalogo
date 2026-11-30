@@ -301,10 +301,8 @@ export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, re
             </div>
           </div>
 
-          <div className="space-y-1 py-4">
-            <Interruptor rotulo="Varal de Natal" ligado={b.varal} mudar={(v) => mudar('varal', v)} />
-            <Interruptor rotulo="Estrelas" ligado={b.estrelas} mudar={(v) => mudar('estrelas', v)} />
-          </div>
+          {/* Varal de Natal e estrelas saíram do painel em 29/11/2026 (eram só do Natal). Banner que já
+              tem os enfeites continua com eles: os campos ficam no arquivo e o site ainda desenha. */}
 
           <div className="py-5">
             <label className={ROTULO}>Leva para
