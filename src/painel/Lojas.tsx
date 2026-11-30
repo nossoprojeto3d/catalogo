@@ -118,9 +118,10 @@ function SeloAviso({ aviso }: { aviso: Aviso }) {
 }
 
 // Um selo só, o mais importante: bloqueada, depois a cobrança mais urgente, depois "dono não entrou".
-function Selo({ loja, cobranca }: { loja: Loja; cobranca?: Cobranca }) {
+// Na ficha, a cobrança já tem o cartão dela: o título mostra só bloqueada ou "dono não entrou".
+function Selo({ loja, cobranca, semCobranca = false }: { loja: Loja; cobranca?: Cobranca; semCobranca?: boolean }) {
   if (loja.bloqueada) return <span className={`${SELO} bg-red-100 text-red-800`}>Bloqueada</span>;
-  const aviso = avisosDaCobranca(cobranca, hojeLocal(), !!loja.dominio)[0];
+  const aviso = semCobranca ? undefined : avisosDaCobranca(cobranca, hojeLocal(), !!loja.dominio)[0];
   if (aviso) return <SeloAviso aviso={aviso} />;
   if (!loja.dono_id) return <span className={`${SELO} bg-superficie-2 font-medium text-suave`}>Dono não entrou</span>;
   return null;
@@ -131,11 +132,9 @@ function LinhaLoja({ loja, cobranca, ativa, abrir }: { loja: Loja; cobranca?: Co
     <li>
       <button type="button" onClick={abrir} aria-current={ativa ? 'true' : undefined} className={`flex w-full items-center gap-3 py-4 text-left md:rounded-xl md:px-3 md:py-3 ${ativa ? 'md:bg-superficie md:ring-1 md:ring-linha' : 'md:hover:bg-superficie/60'}`}>
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2">
-            <span className="truncate text-[17px] font-semibold">{loja.nome}</span>
-            <Selo loja={loja} cobranca={cobranca} />
-          </span>
+          <span className="block truncate text-[17px] font-semibold">{loja.nome}</span>
           <span className="block truncate text-[14px] text-suave">{endereco(loja)} · {loja.dono_email}</span>
+          <span className="mt-1.5 flex empty:hidden"><Selo loja={loja} cobranca={cobranca} /></span>
         </span>
         <CaretRight size={18} className="shrink-0 text-suave md:hidden" aria-hidden />
       </button>
@@ -212,7 +211,7 @@ function FichaDaLoja({ loja, cobranca, salvouCobranca, voltar, mudou, apagada }:
       </button>
       <div className="mt-2 flex flex-wrap items-center gap-2 md:mt-[52px]">
         <h1 className="titulo text-[28px]">{loja.nome}</h1>
-        <Selo loja={loja} cobranca={cobranca} />
+        <Selo loja={loja} cobranca={cobranca} semCobranca={!daCasa} />
       </div>
 
       <section className={`${BLOCO} lg:flex lg:items-end lg:justify-between lg:gap-6`}>
