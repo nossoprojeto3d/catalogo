@@ -1,5 +1,10 @@
 # Publica o catálogo no GitHub Pages a cada push na main.
 # Requer, uma vez: Settings > Pages > Source = "GitHub Actions".
+#
+# Dois jobs (montar e publicar), como no modelo oficial do GitHub Pages: o pacote do site
+# termina de subir antes da publicação começar, e dá pra repetir só a publicação se ela falhar.
+# A publicação tenta de novo sozinha uma vez, porque o GitHub às vezes ainda não acha o
+# pacote "github-pages" logo depois do envio (falhas de 29 e 30/11/2026).
 name: Publicar no GitHub Pages
 
 on:
@@ -12,27 +17,39 @@ permissions:
   pages: write
   id-token: write
 
+# Não cancela uma publicação no meio; um push novo espera a anterior terminar.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publicar:
+  montar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
       - run: npm ci
       - run: npm test
       - run: npm run build
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
+
+  publicar:
+    needs: montar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy2.outputs.page_url }}
+    steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - if: steps.deploy.outcome == 'failure'
+        run: sleep 30
+      - id: deploy2
+        if: steps.deploy.outcome == 'failure'
+        uses: actions/deploy-pages@v5

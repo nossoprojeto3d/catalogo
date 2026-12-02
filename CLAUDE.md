@@ -1,7 +1,7 @@
 # Catálogo Nosso Projeto 3D
 
 Site publicado no GitHub Pages: https://nossoprojeto3d.com.br/catalogo/
-Todo push na `main` vai pro ar pelo GitHub Action `.github/workflows/publicar.yml` (testes, build e publicação).
+Todo push na `main` vai pro ar pelo GitHub Action `.github/workflows/publicar.yml`: job `montar` (testes, build e envio do pacote) e job `publicar`, que tenta de novo sozinho uma vez se o GitHub não achar o pacote (falhas intermitentes de 29 e 30/11/2026). Se ainda falhar, dá pra repetir só o job `publicar`.
 
 No ar: versão 4 (React + Vite + Tailwind v4), publicada em 05/11/2026 e aprovada como oficial em 08/11/2026 (tag `v4.0.0`).
 Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `v4` foi apagada). O painel também grava na `main`: antes de mexer, `git pull --ff-only`. Push na `main` publica, então só com aprovação do usuário.
