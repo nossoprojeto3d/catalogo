@@ -51,10 +51,24 @@ Deno.serve(async (req) => {
   // 2. Está aprovado e é dono desta loja (ou administrador)? Conferido a cada chamada:
   // tirar o acesso corta na hora.
   const eu = usuario.user.id;
-  const [{ data: membro }, { data: loja }] = await Promise.all([
-    admin.from('catalogo_membros').select('situacao, admin').eq('user_id', eu).maybeSingle(),
-    admin.from('catalogo_lojas').select('repo, dono_id, bloqueada').eq('slug', pedido.loja ?? 'catalogo').maybeSingle(),
-  ]);
+  // O banco às vezes recusa uma consulta com a chave do servidor por um instante (401 do
+  // PostgREST em 04/12/2026, sem motivo do nosso lado). Erro de consulta não é "sem acesso":
+  // tenta de novo e, se continuar, responde 503 temporário (o painel repete sem deslogar).
+  const consultar = async () => {
+    for (let tentativa = 1; ; tentativa++) {
+      const [m, l] = await Promise.all([
+        admin.from('catalogo_membros').select('situacao, admin').eq('user_id', eu).maybeSingle(),
+        admin.from('catalogo_lojas').select('repo, dono_id, bloqueada').eq('slug', pedido.loja ?? 'catalogo').maybeSingle(),
+      ]);
+      if (!m.error && !l.error) return { membro: m.data, loja: l.data };
+      console.warn(`consulta ao banco falhou (tentativa ${tentativa}):`, m.error?.message ?? '', l.error?.message ?? '');
+      if (tentativa === 3) return null;
+      await new Promise((r) => setTimeout(r, 300 * tentativa));
+    }
+  };
+  const lido = await consultar();
+  if (!lido) return responder({ painel: 'temporario' }, 503);
+  const { membro, loja } = lido;
   if (membro?.situacao !== 'aprovado') {
     console.warn('conta não aprovada:', membro?.situacao ?? 'sem cadastro');
     return responder({ painel: 'acesso' }, 401);

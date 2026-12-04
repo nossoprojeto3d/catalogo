@@ -24,7 +24,24 @@ export class ErroPainel extends Error {
 // catalogo-github do Supabase, que guarda a chave e confere se a conta Google está aprovada.
 const FUNCAO = `${URL_SUPABASE}/functions/v1/catalogo-github`;
 
+// Falha passageira do servidor (função respondeu 503 "temporario"): a função recusa antes de
+// chegar ao GitHub, então repetir é seguro, inclusive na gravação.
 async function chamar<T>(caminho: string, opcoes?: { metodo?: string; corpo?: unknown }): Promise<T> {
+  for (let tentativa = 1; ; tentativa++) {
+    try {
+      return await chamarUmaVez<T>(caminho, opcoes);
+    } catch (falha) {
+      if (!(falha instanceof ErroTemporario) || tentativa === 3) throw falha instanceof ErroTemporario ? falha.erro : falha;
+      await new Promise((r) => setTimeout(r, 800 * tentativa));
+    }
+  }
+}
+
+class ErroTemporario extends Error {
+  erro = new ErroPainel('rede', 'O servidor do painel falhou por um instante. Tente de novo.');
+}
+
+async function chamarUmaVez<T>(caminho: string, opcoes?: { metodo?: string; corpo?: unknown }): Promise<T> {
   const metodo = opcoes?.metodo ?? 'GET';
   let resposta: Response;
   try {
@@ -52,6 +69,7 @@ async function chamar<T>(caminho: string, opcoes?: { metodo?: string; corpo?: un
     if (motivo === 'bloqueada') throw new ErroPainel('acesso', 'Esta loja foi bloqueada. Para liberar, fale com a Nosso Projeto 3D.');
     throw new ErroPainel('acesso', 'Esta conta não tem acesso a esta loja.');
   }
+  if (resposta.status === 503 && (await resposta.clone().json().then((j) => j?.painel).catch(() => null)) === 'temporario') throw new ErroTemporario();
   if (resposta.status === 502 || resposta.status === 503) throw new ErroPainel('outro', 'A chave do GitHub do painel venceu ou não foi configurada. Avise o administrador.');
   if (resposta.status === 404) throw new ErroPainel('outro', `Não encontrei o catálogo na versão ${RAMO} do GitHub.`);
   if (resposta.status === 409 || resposta.status === 422) throw new ErroPainel('conflito', 'O catálogo mudou enquanto você salvava. Toque em Salvar de novo.');
