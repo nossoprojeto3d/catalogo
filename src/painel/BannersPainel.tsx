@@ -137,13 +137,6 @@ const MODELOS: { valor: ModeloBanner; nome: string }[] = [
   { valor: 'dupla', nome: 'Dupla' },
 ];
 
-// Fundos dos banners de antes, para escolher com um toque.
-const FUNDOS = [
-  { cor: '#17492f', nome: 'Verde escuro' },
-  { cor: '#eef0e7', nome: 'Cinza claro' },
-  { cor: '#c6f432', nome: 'Limão' },
-];
-
 export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, recarregar, avisarAlterado, descartar }: PropsFicha) {
   const [b, setB] = useState<Banner>(() => (inicial ? completarBanner(inicial) : bannerVazio(novoId('banner'))));
   const [erros, setErros] = useState<string[]>([]);
@@ -294,13 +287,6 @@ export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, re
 
           <div className="py-5">
             <CampoCor id="banner-fundo" rotulo="Cor de fundo" ajuda="O texto e o botão mudam de cor sozinhos." valor={b.fundo} erro={ec.fundo} mudar={(v) => mudar('fundo', v)} />
-            <div className="mt-2 flex flex-wrap gap-2">
-              {FUNDOS.map((f) => (
-                <button key={f.cor} type="button" onClick={() => mudar('fundo', f.cor)} className={`inline-flex min-h-10 items-center gap-2 rounded-full px-3 text-[14px] font-medium ring-1 ${b.fundo === f.cor ? 'ring-2 ring-acento-escuro' : 'ring-linha'}`}>
-                  <span className="size-5 rounded-full ring-1 ring-black/10" style={{ background: f.cor }} /> {f.nome}
-                </button>
-              ))}
-            </div>
           </div>
 
           {/* Varal de Natal e estrelas saíram do painel em 29/11/2026 (eram só do Natal). Banner que já

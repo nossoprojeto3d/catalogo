@@ -11,6 +11,19 @@ import { ErroPainel } from './github';
 const MAX_COMBOS = 3;
 const MAX_ANTES_DE_PEDIR = 8;
 
+// "Antes de pedir": a tela mostra pelo menos estes itens. Os que ficam em branco são só a
+// sugestão em cinza (placeholder) e não vão para o site (limparItens descarta).
+const ITENS_SUGERIDOS = 4;
+export const SUGESTOES_ANTES_DE_PEDIR = [
+  { titulo: 'Ex.: Garantia', texto: 'Ex.: A garantia cobre defeitos de fabricação por 30 dias. Não cobre quedas, mau uso ou exposição ao calor.' },
+  { titulo: 'Ex.: Prazo de produção', texto: 'Ex.: Os pedidos ficam prontos em até 7 dias úteis. Peças personalizadas podem levar mais tempo.' },
+  { titulo: 'Ex.: Cuidados com a peça', texto: 'Ex.: Evite sol direto e calor intenso, que podem deformar o material.' },
+  { titulo: 'Ex.: Cores e acabamento', texto: 'Ex.: As cores podem variar um pouco em relação à foto. Pequenas marcas de camada fazem parte da impressão 3D.' },
+  { titulo: 'Ex.: Entrega e retirada', texto: 'Ex.: Retirada combinada ou entrega na região. Enviamos para todo o Brasil.' },
+  { titulo: 'Ex.: Personalização', texto: 'Ex.: Fazemos peças com nome, cor e tamanho do seu jeito. Chame no WhatsApp para combinar.' },
+];
+const vazio = (i: { titulo: string; texto: string }) => !i.titulo.trim() && !i.texto.trim();
+
 type Props = {
   arquivo: ArquivoCatalogo;
   salvar: (original: Loja, loja: Loja) => Promise<void>;
@@ -37,8 +50,14 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
 
   const mudarPorta = (qual: 'voce' | 'brindes', chave: 'titulo' | 'texto' | 'acao', valor: string) =>
     setL({ ...l, portas: { ...l.portas, [qual]: { ...l.portas[qual], [chave]: valor } } });
-  const mudarItem = (i: number, chave: 'titulo' | 'texto', valor: string) =>
-    setL({ ...l, antesDePedir: l.antesDePedir.map((item, j) => (j === i ? { ...item, [chave]: valor } : item)) });
+  // O item pode ser uma das linhas sugeridas (ainda fora da lista): a lista cresce até ele.
+  // Linhas em branco no fim saem da lista, para "Descartar" não acender à toa.
+  const itensNaTela = [...l.antesDePedir, ...Array.from({ length: Math.max(0, ITENS_SUGERIDOS - l.antesDePedir.length) }, () => ({ titulo: '', texto: '' }))];
+  const mudarItem = (i: number, chave: 'titulo' | 'texto', valor: string) => {
+    const itens = itensNaTela.map((item, j) => (j === i ? { ...item, [chave]: valor } : item));
+    while (itens.length > inicial.antesDePedir.length && itens.length && vazio(itens[itens.length - 1])) itens.pop();
+    setL({ ...l, antesDePedir: itens });
+  };
   const mudarCombo = (i: number, chave: 'quantidade' | 'desconto', valor: string) =>
     setL({ ...l, combos: l.combos.map((c, j) => (j === i ? { ...c, [chave]: numero(valor) } : c)) });
 
@@ -154,24 +173,24 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
           </div>
         </Secao>
 
-        <Secao titulo="Antes de pedir" ajuda="Garantia, cuidados, prazos. Aparece no início do site e em cada produto. Sem itens, a seção some.">
+        <Secao titulo="Antes de pedir" ajuda="Garantia, prazos, cuidados. Aparece no início do site e em cada produto. O texto em cinza é só sugestão e não vai para o site: preencha o que quiser e deixe o resto em branco. Tudo em branco, a seção some.">
           <ul id="loja-antes" className="space-y-3">
-            {l.antesDePedir.map((item, i) => (
+            {itensNaTela.map((item, i) => (
               <li key={i} className="flex items-start gap-2 rounded-xl bg-superficie-2/60 p-3 ring-1 ring-linha">
                 <div className="min-w-0 flex-1 space-y-3">
                   <label className="block text-[14px] font-medium">Título
-                    <input className={`${campo(ec.antesDePedir && !item.titulo.trim() ? ec.antesDePedir : undefined)} mt-1 font-normal`} value={item.titulo} maxLength={60} onChange={(e) => mudarItem(i, 'titulo', e.target.value)} />
+                    <input className={`${campo(ec.antesDePedir && !item.titulo.trim() ? ec.antesDePedir : undefined)} mt-1 font-normal`} value={item.titulo} placeholder={SUGESTOES_ANTES_DE_PEDIR[i % SUGESTOES_ANTES_DE_PEDIR.length].titulo} maxLength={60} onChange={(e) => mudarItem(i, 'titulo', e.target.value)} />
                   </label>
                   <label className="block text-[14px] font-medium">Texto
-                    <textarea className={`${campo(ec.antesDePedir && !item.texto.trim() ? ec.antesDePedir : undefined)} mt-1 h-24 py-3 font-normal leading-relaxed`} value={item.texto} maxLength={800} onChange={(e) => mudarItem(i, 'texto', e.target.value)} />
+                    <textarea className={`${campo(ec.antesDePedir && !item.texto.trim() ? ec.antesDePedir : undefined)} mt-1 h-24 py-3 font-normal leading-relaxed`} value={item.texto} placeholder={SUGESTOES_ANTES_DE_PEDIR[i % SUGESTOES_ANTES_DE_PEDIR.length].texto} maxLength={800} onChange={(e) => mudarItem(i, 'texto', e.target.value)} />
                   </label>
                 </div>
-                <button type="button" onClick={() => setL({ ...l, antesDePedir: l.antesDePedir.filter((_, j) => j !== i) })} aria-label={`Tirar o item ${item.titulo || i + 1}`} className="grid size-11 shrink-0 place-items-center rounded-full text-suave"><X size={16} /></button>
+                {i < l.antesDePedir.length && !vazio(item) ? <button type="button" onClick={() => setL({ ...l, antesDePedir: l.antesDePedir.filter((_, j) => j !== i) })} aria-label={`Tirar o item ${item.titulo || i + 1}`} className="grid size-11 shrink-0 place-items-center rounded-full text-suave"><X size={16} /></button> : <span className="size-11 shrink-0" />}
               </li>
             ))}
           </ul>
-          {l.antesDePedir.length < MAX_ANTES_DE_PEDIR && (
-            <button type="button" onClick={() => setL({ ...l, antesDePedir: [...l.antesDePedir, { titulo: '', texto: '' }] })} className={`${l.antesDePedir.length ? 'mt-3' : ''} inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-linha px-4 text-[15px] font-semibold text-suave`}>
+          {itensNaTela.length < MAX_ANTES_DE_PEDIR && (
+            <button type="button" onClick={() => setL({ ...l, antesDePedir: [...itensNaTela, { titulo: '', texto: '' }] })} className={`mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-linha px-4 text-[15px] font-semibold text-suave`}>
               <Plus size={18} /> Adicionar item
             </button>
           )}

@@ -4,7 +4,7 @@ import { completarLoja, FOTOS_DO_MODELO, nomeDoDestino, type Banner, type Loja }
 // Regras dos banners e da loja no painel, sem tela nem internet: dá para testar sozinhas.
 
 export function bannerVazio(id: string): Banner {
-  return { id, ativo: true, modelo: 'arco', titulo: '', texto: '', botao: 'Ver peças', destino: '', fundo: '#17492f', fotos: [], varal: false, estrelas: false };
+  return { id, ativo: true, modelo: 'arco', titulo: '', texto: '', botao: 'Ver peças', destino: '', fundo: '#23261c', fotos: [], varal: false, estrelas: false };
 }
 
 export function aplicarBanner(arquivo: ArquivoCatalogo, banner: Banner): ArquivoCatalogo {
