@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { Botao, Logo } from '../components/Botoes';
 import { normalizar } from '../lib/catalogo';
 import { definirLoja, nomeDoDestino, type Banner, type Loja } from '../lib/loja';
-import { aplicarBanner, aplicarLoja, descreverBanner, mesmaLoja, mesmoBanner, moverBanner, removerBanner } from './banners';
+import { aplicarBanner, aplicarLoja, descreverBanner, mesmaLoja, mesmoBanner, moverBanner, removerBanner, renomearCategorias } from './banners';
 import { FichaBanner, ListaBanners, type PedidoBanner } from './BannersPainel';
 import { LojaPainel } from './LojaPainel';
 import { IdentidadePainel, type PedidoMarca } from './IdentidadePainel';
@@ -298,11 +298,17 @@ export function Painel({ conta }: { conta?: Conta }) {
   };
 
   /* ---------- loja ---------- */
-  const salvarLoja = async (original: Loja, loja: Loja) => {
+  const salvarLoja = async (original: Loja, loja: Loja, renomes: Record<string, string> = {}) => {
     let salva = false;
-    await comVersaoAtual((atual) => (mesmaLoja(atual.arquivo, { categorias: [], loja: original }) ? null : MSG_LOJA_MUDOU), async (atual) => {
-      const arquivo = aplicarLoja(atual.arquivo, loja);
-      const shaCommit = await gravar({ shaBase: atual.shaCommit, arquivo, mensagem: `Alterar a loja pelo painel (${nome})` });
+    const antigos = Object.keys(renomes);
+    // Outra pessoa mudou a loja, ou a categoria que está sendo renomeada não existe mais com esse nome.
+    const mudou = (atual: Dados) => (!mesmaLoja(atual.arquivo, { categorias: [], loja: original }) || antigos.some((a) => !atual.arquivo.categorias.some((c) => c.nome === a)) ? MSG_LOJA_MUDOU : null);
+    await comVersaoAtual(mudou, async (atual) => {
+      const arquivo = renomearCategorias(aplicarLoja(atual.arquivo, loja), renomes);
+      const mensagem = antigos.length
+        ? `Renomear ${antigos.map((a) => `${a} para ${renomes[a]}`).join(', ')} pelo painel (${nome})`
+        : `Alterar a loja pelo painel (${nome})`;
+      const shaCommit = await gravar({ shaBase: atual.shaCommit, arquivo, mensagem });
       salva = true;
       return { ...atual, arquivo, shaCommit };
     });

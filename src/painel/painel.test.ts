@@ -226,3 +226,24 @@ describe('cores rápidas do banner', () => {
     expect(r.usadas).toEqual(['#111111', '#222222', '#333333', '#444444']);
   });
 });
+
+describe('renomear categorias', () => {
+  it('leva junto peças, banners, categoria de brindes e avisos', async () => {
+    const { renomearCategorias } = await import('./banners');
+    const arquivo = {
+      categorias: [{ nome: 'ORGANIZADORES', produtos: [{ codigo: 'ORG-01' }] }, { nome: 'Brindes', produtos: [] }],
+      banners: [{ ...bannerVazio('a'), destino: '#categoria/ORGANIZADORES' }, { ...bannerVazio('b'), destino: '#produtos' }],
+      loja: { categoriasBrindes: ['Brindes'], avisos: [{ id: 'x', categoria: 'ORGANIZADORES' }] },
+    } as unknown as ArquivoCatalogo;
+    const r = renomearCategorias(arquivo, { ORGANIZADORES: 'Organizadores', Brindes: 'Lembrancinhas de empresa' });
+    expect(r.categorias.map((c) => c.nome)).toEqual(['Organizadores', 'Lembrancinhas de empresa']);
+    expect(r.categorias[0].produtos).toHaveLength(1);
+    expect(r.banners?.map((b) => b.destino)).toEqual(['#categoria/Organizadores', '#produtos']);
+    expect(r.loja?.categoriasBrindes).toEqual(['Lembrancinhas de empresa']);
+    expect(r.loja?.avisos?.[0].categoria).toBe('Organizadores');
+  });
+  it('não aceita nome vazio nem repetido (acento e maiúscula não contam)', async () => {
+    const { errosDosNomes } = await import('./banners');
+    expect(errosDosNomes(['Decoração', 'DECORACAO', '', 'Times'])).toEqual(['Já existe uma categoria com esse nome.', 'Já existe uma categoria com esse nome.', 'Escreva o nome da categoria.', undefined]);
+  });
+});

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ArquivoCatalogo } from '../lib/catalogo';
 import { completarLoja, type Loja } from '../lib/loja';
 import { CAMPO, ROTULO } from './estilos';
-import { errosDaLoja, lojaSemErros, type ErrosDaLoja } from './banners';
+import { errosDaLoja, errosDosNomes, lojaSemErros, type ErrosDaLoja } from './banners';
 import { BarraSalvar } from './BannersPainel';
 import { Aviso as AvisoErro, campo } from './Ficha';
 import { ErroPainel } from './github';
@@ -26,7 +26,8 @@ const vazio = (i: { titulo: string; texto: string }) => !i.titulo.trim() && !i.t
 
 type Props = {
   arquivo: ArquivoCatalogo;
-  salvar: (original: Loja, loja: Loja) => Promise<void>;
+  // renomes = { nome antigo: nome novo } das categorias.
+  salvar: (original: Loja, loja: Loja, renomes: Record<string, string>) => Promise<void>;
   recarregar: () => void;
   avisarAlterado: (alterado: boolean) => void;
   // Volta ao último salvo (o Painel recria a tela).
@@ -39,12 +40,15 @@ const numero = (texto: string) => Number(texto.replace(/\D/g, '')) || 0;
 export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descartar }: Props) {
   const inicial = useMemo(() => completarLoja(arquivo.loja), [arquivo]);
   const [l, setL] = useState<Loja>(inicial);
+  const nomesIniciais = useMemo(() => arquivo.categorias.map((c) => c.nome), [arquivo]);
+  const [nomes, setNomes] = useState<string[]>(nomesIniciais);
+  const errosNomes = errosDosNomes(nomes);
   const [tentou, setTentou] = useState(false);
   const [erros, setErros] = useState<string[]>([]);
   const [conflito, setConflito] = useState(false);
   const [ocupado, setOcupado] = useState(false);
 
-  const alterado = JSON.stringify(l) !== JSON.stringify(inicial);
+  const alterado = JSON.stringify(l) !== JSON.stringify(inicial) || nomes.some((n, i) => n.trim() !== nomesIniciais[i]);
   useEffect(() => avisarAlterado(alterado), [alterado, avisarAlterado]);
   const ec: ErrosDaLoja = tentou ? errosDaLoja(l) : {};
 
@@ -66,6 +70,11 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
     setErros([]);
     setConflito(false);
     const problemas = errosDaLoja(l);
+    const iNome = errosNomes.findIndex(Boolean);
+    if (iNome >= 0) {
+      document.getElementById(`loja-categoria-${iNome}`)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      return;
+    }
     if (!lojaSemErros(problemas)) {
       const alvo = problemas.whatsapp ? 'loja-whatsapp' : problemas.instagram ? 'loja-instagram' : problemas.combos ? 'loja-combos' : 'loja-antes';
       document.getElementById(alvo)?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -73,7 +82,8 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
     }
     setOcupado(true);
     try {
-      await salvar(inicial, completarLoja({ ...l, portas: limparPortas(l), rodape: { regiao: l.rodape.regiao.trim(), envio: l.rodape.envio.trim() }, antesDePedir: limparItens(l) }));
+      const renomes = Object.fromEntries(nomes.map((n, i) => [nomesIniciais[i], n.trim()]).filter(([antigo, novo]) => antigo !== novo));
+      await salvar(inicial, completarLoja({ ...l, portas: limparPortas(l), rodape: { regiao: l.rodape.regiao.trim(), envio: l.rodape.envio.trim() }, antesDePedir: limparItens(l) }), renomes);
       setTentou(false);
     } catch (falha) {
       if (falha instanceof ErroPainel && falha.tipo === 'conflito') setConflito(true);
@@ -105,6 +115,23 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
               </label>
             ))}
           </div>
+        </Secao>
+
+        <Secao titulo="Categorias" ajuda="Mude o nome e salve. As peças, os banners e a categoria de brindes acompanham.">
+          {nomes.length ? (
+            <ul className="space-y-2">
+              {nomes.map((n, i) => (
+                <li key={nomesIniciais[i]}>
+                  <label className="flex items-center gap-3">
+                    <span className="sr-only">Nome da categoria {nomesIniciais[i]}</span>
+                    <input id={`loja-categoria-${i}`} className={`${campo(tentou ? errosNomes[i] : undefined)} font-normal`} value={n} maxLength={40} onChange={(e) => setNomes(nomes.map((v, j) => (j === i ? e.target.value : v)))} aria-invalid={tentou && !!errosNomes[i]} />
+                    <span className="w-[72px] shrink-0 text-right text-[13px] text-suave">{arquivo.categorias[i].produtos.length} {arquivo.categorias[i].produtos.length === 1 ? 'peça' : 'peças'}</span>
+                  </label>
+                  {tentou && <AvisoErro texto={errosNomes[i]} />}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-[14px] text-suave">As categorias aparecem aqui depois da primeira peça.</p>}
         </Secao>
 
         <Secao titulo="Contato">

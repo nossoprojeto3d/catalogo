@@ -108,3 +108,36 @@ export function coresSugeridas(arquivo: ArquivoCatalogo): { marca: { nome: strin
   }
   return { marca, usadas };
 }
+
+// Renomear categorias pela aba Loja (opção B de 04/12/2026). `renomes` = { antigo: novo }.
+// Acompanham o nome: as peças (estão dentro da categoria), os banners que levam para ela,
+// a categoria de brindes e os avisos de promoção.
+export function renomearCategorias(arquivo: ArquivoCatalogo, renomes: Record<string, string>): ArquivoCatalogo {
+  const novo = (nome: string) => renomes[nome] ?? nome;
+  const destino = (d: string) => {
+    if (!d.startsWith('#categoria/')) return d;
+    const nome = decodeURIComponent(d.slice('#categoria/'.length));
+    return nome in renomes ? `#categoria/${encodeURIComponent(renomes[nome])}` : d;
+  };
+  const loja = arquivo.loja && {
+    ...arquivo.loja,
+    ...(arquivo.loja.categoriasBrindes ? { categoriasBrindes: arquivo.loja.categoriasBrindes.map(novo) } : {}),
+    ...(arquivo.loja.avisos ? { avisos: arquivo.loja.avisos.map((a) => ({ ...a, categoria: novo(a.categoria) })) } : {}),
+  };
+  return {
+    ...arquivo,
+    categorias: arquivo.categorias.map((c) => ({ ...c, nome: novo(c.nome) })),
+    ...(arquivo.banners ? { banners: arquivo.banners.map((b) => ({ ...b, destino: destino(b.destino) })) } : {}),
+    ...(loja ? { loja } : {}),
+  };
+}
+
+// Erro de cada nome (mesma ordem de `nomes`): vazio ou repetido (sem diferenciar acento e maiúscula).
+export function errosDosNomes(nomes: string[]): (string | undefined)[] {
+  const chave = (n: string) => n.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+  return nomes.map((n, i) => {
+    if (!n.trim()) return 'Escreva o nome da categoria.';
+    if (nomes.some((o, j) => j !== i && chave(o) === chave(n))) return 'Já existe uma categoria com esse nome.';
+    return undefined;
+  });
+}
