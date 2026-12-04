@@ -1,4 +1,4 @@
-import { ArrowLeft, Images, Package, Palette, SignOut, Storefront } from '@phosphor-icons/react';
+import { ArrowLeft, Images, Package, Palette, Question, SignOut, Storefront } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Botao, Logo } from '../components/Botoes';
@@ -15,6 +15,7 @@ import { imagemDemo } from '../demo';
 import { AvisoPedidos, Sino, TelaCadastros, useCadastros } from './Cadastros';
 import { BotaoLojas, TelaLojas } from './Lojas';
 import { primeiroNome } from './nuvem';
+import { descreverAparelho, linkDeAjuda } from './ajuda';
 import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
 import { ErroPainel, gravar, lerDados, RAMO, type Dados } from './github';
@@ -340,11 +341,26 @@ export function Painel({ conta }: { conta?: Conta }) {
   const emEdicao = tela.tipo === 'ficha' && dados ? (tela.codigo ? acharPeca(dados.arquivo, tela.codigo) : null) : null;
   const bannerEmEdicao = tela.tipo === 'banner' && dados && tela.id ? dados.arquivo.banners?.find((b) => b.id === tela.id) ?? null : null;
 
+  // Botão Ajuda: só nas lojas parceiras (o administrador é quem atende).
+  const telaAtual = tela.tipo === 'ficha'
+    ? (emEdicao ? `Peças › editando "${emEdicao.peca.nome}" (${emEdicao.peca.codigo})` : 'Peças › nova peça')
+    : tela.tipo === 'banner'
+      ? (bannerEmEdicao ? `Banners › editando "${bannerEmEdicao.titulo || 'sem título'}"` : 'Banners › novo banner')
+      : ABAS.find((a) => a.valor === aba)?.nome ?? aba;
+  const ajuda = conta?.membro.admin ? undefined : linkDeAjuda({
+    loja: dados ? completarMarca(dados.arquivo.marca).nome : '',
+    endereco: `${location.origin}${import.meta.env.BASE_URL}`,
+    conta: conta ? `${conta.membro.nome || primeiroNome(conta.membro)}` : 'Demonstração',
+    tela: telaAtual,
+    aparelho: descreverAparelho(navigator.userAgent),
+  });
+
   return (
     <Moldura
       sair={sair}
       temAlteracao={() => alterado.current}
       sino={sino}
+      ajuda={ajuda}
       logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
       {tela.tipo === 'cadastros' ? (
         <TelaCadastros cadastros={cadastros} voltar={fecharFicha} />
@@ -405,7 +421,7 @@ export function Painel({ conta }: { conta?: Conta }) {
   );
 }
 
-function Moldura({ sair, temAlteracao, logo, sino, children }: { sair?: () => void; temAlteracao?: () => boolean; logo?: DesenhoLogo; sino?: React.ReactNode; children: React.ReactNode }) {
+function Moldura({ sair, temAlteracao, logo, sino, ajuda, children }: { sair?: () => void; temAlteracao?: () => boolean; logo?: DesenhoLogo; sino?: React.ReactNode; ajuda?: string; children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-fundo text-texto">
       <header className="bg-barra text-sobre-barra">
@@ -422,6 +438,11 @@ function Moldura({ sair, temAlteracao, logo, sino, children }: { sair?: () => vo
           >
             <ArrowLeft size={20} /> Catálogo
           </a>
+          {ajuda && (
+            <a href={ajuda} target="_blank" rel="noopener noreferrer" className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-medium">
+              <Question size={20} /> Ajuda
+            </a>
+          )}
           {sino}
           {sair && (
             <button type="button" onClick={sair} className="inline-flex h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-medium">
