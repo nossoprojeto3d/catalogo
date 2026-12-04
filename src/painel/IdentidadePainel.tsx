@@ -271,10 +271,10 @@ function SiteFalso({ nome, desenho, variaveis, celular }: { nome: string; desenh
         )}
       <div className={celular ? 'space-y-3 p-4' : 'p-8'}>
         <div className={`grid place-items-center rounded-2xl bg-superficie-2 text-[15px] text-suave ${celular ? 'h-[150px]' : 'h-[240px]'}`}>Banner</div>
-        <div className={celular ? 'space-y-3' : 'mt-5 grid grid-cols-2 gap-4'}>
+        {loja().vendeBrindes && <div className={celular ? 'space-y-3' : 'mt-5 grid grid-cols-2 gap-4'}>
           {cartao(portas.voce.titulo, portas.voce.texto, portas.voce.acao, true)}
           {cartao(portas.brindes.titulo, portas.brindes.texto, portas.brindes.acao, false)}
-        </div>
+        </div>}
       </div>
       {celular
         ? (

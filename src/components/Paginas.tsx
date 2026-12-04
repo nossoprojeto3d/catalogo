@@ -93,15 +93,17 @@ export function PaginaInicio() {
   const status = useUI((s) => s.status);
   const destaques = useMemo(() => queridinhos(categorias).slice(0, 8), [categorias]);
   const { voce, brindes } = loja().portas;
+  // Loja que vende só peças: sem os dois cartões (só haveria uma porta de entrada).
+  const comPortas = loja().vendeBrindes;
 
   return (
     <>
       <Banners />
 
-      <div className={`${LARGURA} mt-4 grid gap-3 md:mt-6 md:grid-cols-2 md:gap-5`}>
+      {comPortas && <div className={`${LARGURA} mt-4 grid gap-3 md:mt-6 md:grid-cols-2 md:gap-5`}>
         <Porta href="#produtos" titulo={voce.titulo} texto={voce.texto} acao={voce.acao} icone={<ShoppingBag size={17} />} produto={comFoto(destaques)} />
         <Porta href="#brindes" titulo={brindes.titulo} texto={brindes.texto} acao={brindes.acao} icone={<Gift size={17} />} produto={comFoto(produtosBrindes(categorias)) ?? comFoto(categorias.find((c) => c.nome === 'Personalizados')?.produtos ?? [])} />
-      </div>
+      </div>}
 
       {status === 'erro' ? (
         <div className={`${LARGURA} mt-10`}><AvisoErro /></div>
@@ -223,7 +225,7 @@ export function PaginaProdutos({ categoria }: { categoria?: string }) {
   return (
     <section className={`${LARGURA} pt-2 md:pt-5`}>
       <Voltar />
-      <h1 className="titulo mt-1 text-[28px] md:text-[40px]">{categoria ?? 'Para você ou para presentear'}</h1>
+      <h1 className="titulo mt-1 text-[28px] md:text-[40px]">{categoria ?? (loja().vendeBrindes ? 'Para você ou para presentear' : 'Todas as peças')}</h1>
       {!categoria && <p className="mt-2 text-[15px] leading-relaxed text-suave md:text-[17px]">Escolha uma ou várias e feche o pedido no WhatsApp.</p>}
       {aviso && <AvisoPromocao aviso={aviso} />}
       {/* No celular a categoria é escolhida pelo botão abaixo, que abre a gaveta. */}

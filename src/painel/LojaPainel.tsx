@@ -96,6 +96,17 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
       <h1 className="titulo text-[24px] md:text-[30px]">Loja</h1>
 
       <div className="mt-4 divide-y divide-linha rounded-2xl bg-superficie px-4 ring-1 ring-linha md:px-6">
+        <Secao titulo="Tipo de venda" ajuda="Com brindes, o site tem a página de brindes, os combos com desconto e os dois cartões do início.">
+          <div role="radiogroup" aria-label="Tipo de venda" className="grid gap-2 md:grid-cols-2">
+            {([[false, 'Só peças', 'Um catálogo comum, sem combos.'], [true, 'Peças e brindes com combo', 'Brindes em quantidade com desconto.']] as const).map(([valor, nome, texto]) => (
+              <label key={nome} className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-xl p-3 ring-1 ${l.vendeBrindes === valor ? 'ring-2 ring-acento-escuro' : 'ring-linha'}`}>
+                <input type="radio" name="tipo-de-venda" className="mt-1 size-4 accent-[var(--color-acento-escuro)]" checked={l.vendeBrindes === valor} onChange={() => setL({ ...l, vendeBrindes: valor })} />
+                <span><span className="block text-[15px] font-semibold">{nome}</span><span className="block text-[13px] text-suave">{texto}</span></span>
+              </label>
+            ))}
+          </div>
+        </Secao>
+
         <Secao titulo="Contato">
           <div className="grid gap-4 md:grid-cols-2">
             <div>
@@ -116,6 +127,7 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
           </div>
         </Secao>
 
+        {l.vendeBrindes && <>
         <Secao titulo="Início" ajuda="Os dois cartões abaixo dos banners.">
           <div className="space-y-6">
             {(['voce', 'brindes'] as const).map((qual) => (
@@ -165,6 +177,7 @@ export function LojaPainel({ arquivo, salvar, recarregar, avisarAlterado, descar
           </ul>
           <AvisoErro texto={ec.combos} />
         </Secao>
+        </>}
 
         <Secao titulo="Rodapé">
           <div className="grid gap-4 md:grid-cols-2">

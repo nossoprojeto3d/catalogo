@@ -1,4 +1,5 @@
 import { House, List, MagnifyingGlass, ShoppingBag } from '@phosphor-icons/react';
+import { loja } from '../lib/loja';
 import { marca as marcaAtual } from '../lib/marca';
 import type { ReactNode } from 'react';
 import { ID_SACOLA } from '../lib/efeitos';
@@ -62,8 +63,8 @@ export function Navegacao() {
       <div className="mx-auto flex max-w-[1240px] items-center gap-2 px-6 lg:gap-6">
         {marca}
         <nav aria-label="Principal" className="flex items-center gap-1">
-          <a href="#produtos" className={link}>Para você</a>
-          <a href="#brindes" className={link}>Brindes</a>
+          <a href="#produtos" className={link}>{loja().vendeBrindes ? 'Para você' : 'Peças'}</a>
+          {loja().vendeBrindes && <a href="#brindes" className={link}>Brindes</a>}
           <button type="button" onClick={() => setMenu(true)} className={link}>Categorias</button>
         </nav>
         <button type="button" onClick={() => setBusca(true)} aria-label="Buscar peça" className="ml-auto flex h-11 w-11 shrink-0 items-center justify-center gap-2 rounded-full bg-superficie text-[15px] text-suave ring-1 ring-texto/10 lg:w-64 lg:justify-start lg:px-4">

@@ -203,3 +203,16 @@ describe('peças de exemplo do modelo', () => {
     expect(tirarExemplos(arquivo).arquivo).toBe(arquivo);
   });
 });
+
+describe('loja que vende só peças', () => {
+  it('sem o campo, continua vendendo brindes; desligado, a categoria de brindes vira comum', async () => {
+    const { definirLoja, ehCategoriaDeBrindes, destinoDisponivel } = await import('../lib/loja');
+    expect(completarLoja({}).vendeBrindes).toBe(true);
+    definirLoja({ vendeBrindes: false, categoriasBrindes: ['Brindes'] });
+    expect(ehCategoriaDeBrindes('Brindes')).toBe(false);
+    expect(destinoDisponivel('#brindes', [{ nome: 'Brindes', produtos: [1] }])).toBe(false);
+    definirLoja({ categoriasBrindes: ['Brindes'] });
+    expect(ehCategoriaDeBrindes('Brindes')).toBe(true);
+    definirLoja(null);
+  });
+});

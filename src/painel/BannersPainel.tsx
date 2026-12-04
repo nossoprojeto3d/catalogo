@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode }
 import { toast } from 'sonner';
 import { ArteBanner } from '../components/ArteBanner';
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
-import { alturaDoBanner, completarBanner, destinoDisponivel, ehCategoriaDeBrindes, FOTOS_DO_MODELO, nomeDoDestino, novoId, type Banner, type ModeloBanner } from '../lib/loja';
+import { alturaDoBanner, completarBanner, destinoDisponivel, ehCategoriaDeBrindes, FOTOS_DO_MODELO, loja, nomeDoDestino, novoId, type Banner, type ModeloBanner } from '../lib/loja';
 import { ROTULO } from './estilos';
 import { bannerSemErros, bannerVazio, errosDoBanner, limparBanner, type ErrosDoBanner } from './banners';
 import { Aviso, campo, Interruptor } from './Ficha';
@@ -157,7 +157,7 @@ export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, re
   // Destinos: todas as peças, brindes e cada categoria comum (vazia avisa que o banner não aparece).
   const destinos = useMemo(() => [
     { valor: '#produtos', nome: nomeDoDestino('#produtos') },
-    { valor: '#brindes', nome: nomeDoDestino('#brindes') },
+    ...(loja().vendeBrindes ? [{ valor: '#brindes', nome: nomeDoDestino('#brindes') }] : []),
     ...arquivo.categorias.filter((c) => !ehCategoriaDeBrindes(c.nome)).map((c) => ({ valor: `#categoria/${encodeURIComponent(c.nome)}`, nome: c.produtos.length ? c.nome : `${c.nome} (vazia)` })),
   ], [arquivo]);
 

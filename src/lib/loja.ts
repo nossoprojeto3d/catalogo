@@ -72,6 +72,8 @@ export type Loja = {
   portas: { voce: Porta; brindes: Porta };
   rodape: { regiao: string; envio: string };
   // Categorias que vão para "Brindes para seus clientes", com os combos.
+  // false: a loja vende só peças (sem página de brindes, combos nem os cartões do início).
+  vendeBrindes: boolean;
   categoriasBrindes: string[];
   combos: Combo[];
   avisos: Aviso[];
@@ -113,6 +115,7 @@ export const LOJA_PADRAO: Loja = {
     brindes: { titulo: 'Brindes para seus clientes', texto: 'Combos de 10, 30 e 50 unidades.', acao: 'Ver combos' },
   },
   rodape: { regiao: 'Atendemos Goiânia e região', envio: 'Enviamos para todo o Brasil' },
+  vendeBrindes: true,
   categoriasBrindes: ['Brindes'],
   combos: [{ quantidade: 10, desconto: 5 }, { quantidade: 30, desconto: 10 }, { quantidade: 50, desconto: 15 }],
   avisos: [],
@@ -137,6 +140,7 @@ export function completarLoja(parcial?: Partial<Loja> | null): Loja {
     instagram: texto(p.instagram, LOJA_PADRAO.instagram).replace(/^@/, '').trim(),
     portas: { voce: porta(p.portas?.voce, LOJA_PADRAO.portas.voce), brindes: porta(p.portas?.brindes, LOJA_PADRAO.portas.brindes) },
     rodape: { regiao: texto(p.rodape?.regiao, LOJA_PADRAO.rodape.regiao), envio: texto(p.rodape?.envio, LOJA_PADRAO.rodape.envio) },
+    vendeBrindes: p.vendeBrindes !== false,
     categoriasBrindes: Array.isArray(p.categoriasBrindes) ? p.categoriasBrindes.filter((c) => typeof c === 'string') : LOJA_PADRAO.categoriasBrindes,
     combos: combos.length ? combos : LOJA_PADRAO.combos,
     avisos: Array.isArray(p.avisos) ? p.avisos : [],
@@ -155,7 +159,8 @@ export function definirLoja(parcial?: Partial<Loja> | null) {
 
 export const quantidadesCombo = () => atual.combos.map((c) => c.quantidade);
 export const descontoDoCombo = (quantidade: number) => atual.combos.find((c) => c.quantidade === quantidade)?.desconto ?? 0;
-export const ehCategoriaDeBrindes = (categoria: string) => atual.categoriasBrindes.includes(categoria);
+// Loja que vende só peças: a categoria de brindes vira uma categoria comum, sem combo.
+export const ehCategoriaDeBrindes = (categoria: string) => atual.vendeBrindes && atual.categoriasBrindes.includes(categoria);
 
 // "10, 30 ou 50" (ou "e 50").
 export function listarQuantidades(quantidades: number[], ultimo: 'ou' | 'e' = 'ou'): string {
@@ -190,7 +195,7 @@ type CategoriaComPecas = { nome: string; produtos: unknown[] };
 
 export function destinoDisponivel(destino: string, categorias: CategoriaComPecas[]): boolean {
   if (destino === '#produtos') return true;
-  if (destino === '#brindes') return categorias.some((c) => atual.categoriasBrindes.includes(c.nome) && c.produtos.length > 0);
+  if (destino === '#brindes') return categorias.some((c) => ehCategoriaDeBrindes(c.nome) && c.produtos.length > 0);
   const nome = destino.startsWith('#categoria/') ? decodeURIComponent(destino.slice('#categoria/'.length)) : '';
   return categorias.some((c) => c.nome === nome && c.produtos.length > 0);
 }

@@ -2,6 +2,7 @@ import { WhatsappLogo } from '@phosphor-icons/react';
 import { useEffect } from 'react';
 import { Toaster, toast } from 'sonner';
 import { carregarCatalogo } from './lib/catalogo';
+import { loja } from './lib/loja';
 import { MENSAGEM_GERAL, linkWhatsapp } from './lib/whatsapp';
 import { useRota } from './hooks/useRota';
 import { useLista } from './store/lista';
@@ -70,8 +71,8 @@ export default function App() {
       <Navegacao />
       <main className="flex-1">
         {pagina.tipo === 'inicio' && <PaginaInicio />}
-        {pagina.tipo === 'produtos' && <PaginaProdutos categoria={pagina.categoria} />}
-        {pagina.tipo === 'brindes' && <PaginaBrindes />}
+        {(pagina.tipo === 'produtos' || (pagina.tipo === 'brindes' && !loja().vendeBrindes)) && <PaginaProdutos categoria={pagina.tipo === 'produtos' ? pagina.categoria : undefined} />}
+        {pagina.tipo === 'brindes' && loja().vendeBrindes && <PaginaBrindes />}
         <AntesDePedir />
       </main>
       <Rodape />
