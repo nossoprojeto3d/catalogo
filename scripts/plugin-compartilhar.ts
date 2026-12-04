@@ -4,6 +4,7 @@ import type { Plugin } from 'vite';
 import { arquivoDeLojaBloqueada, categoriasDoArquivo, lojaBloqueada, normalizar, queridinhos, type ArquivoCatalogo } from '../src/lib/catalogo';
 import { listarFotos } from './plugin-fotos';
 import { completarMarca } from '../src/lib/marca';
+import { ehOutraLoja } from './plugin-loja';
 
 // O robô que monta a prévia do link (WhatsApp e outros) não roda o site nem
 // enxerga o que vem depois do "#". Por isso cada peça com foto ganha uma página
@@ -12,11 +13,13 @@ import { completarMarca } from '../src/lib/marca';
 // Nome da loja: vem da identidade salva no painel (marca.nome do catalogo.json).
 const MARCA = 'Nosso Projeto 3D';
 const DESCRICAO = 'Peça impressa em 3D. Veja o preço e peça direto pelo WhatsApp.';
+// Nas outras lojas o texto não fala de 3D (nem toda loja vende impressão 3D).
+export const DESCRICAO_NEUTRA = 'Veja o preço e peça direto pelo WhatsApp.';
 
 const escapar = (texto: string) =>
   texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export function paginaDoProduto({ site, caminho, foto, codigo, nome, marca = MARCA }: { site: string; caminho: string; foto: string; codigo: string; nome?: string; marca?: string }) {
+export function paginaDoProduto({ site, caminho, foto, codigo, nome, marca = MARCA, descricao = DESCRICAO }: { site: string; caminho: string; foto: string; codigo: string; nome?: string; marca?: string; descricao?: string }) {
   const titulo = escapar(nome ? `${nome} | ${marca}` : `Catálogo ${marca}`);
   const destino = `${caminho}#produto/${encodeURIComponent(codigo)}`;
   const endereco = escapar(`${site}p/${encodeURIComponent(normalizar(codigo))}/`);
@@ -28,11 +31,11 @@ export function paginaDoProduto({ site, caminho, foto, codigo, nome, marca = MAR
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>${titulo}</title>
-<meta name="description" content="${DESCRICAO}">
+<meta name="description" content="${escapar(descricao)}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${escapar(marca)}">
 <meta property="og:title" content="${titulo}">
-<meta property="og:description" content="${DESCRICAO}">
+<meta property="og:description" content="${escapar(descricao)}">
 <meta property="og:url" content="${endereco}">
 <meta property="og:image" content="${imagem}">
 <meta name="twitter:card" content="summary_large_image">
@@ -89,7 +92,7 @@ export function pluginCompartilhar(caminho: string): Plugin {
         this.emitFile({
           type: 'asset',
           fileName: `p/${normalizar(codigo)}/index.html`,
-          source: paginaDoProduto({ site, caminho, foto, codigo, nome: nomes.get(normalizar(codigo)), marca: completarMarca(arquivo.marca).nome }),
+          source: paginaDoProduto({ site, caminho, foto, codigo, nome: nomes.get(normalizar(codigo)), marca: completarMarca(arquivo.marca).nome, descricao: ehOutraLoja() ? DESCRICAO_NEUTRA : DESCRICAO }),
         });
       }
     },
