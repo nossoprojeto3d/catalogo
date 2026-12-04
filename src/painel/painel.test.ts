@@ -216,3 +216,13 @@ describe('loja que vende só peças', () => {
     definirLoja(null);
   });
 });
+
+describe('cores rápidas do banner', () => {
+  it('traz as da marca e até 4 fundos usados, sem repetir', async () => {
+    const { coresSugeridas } = await import('./banners');
+    const fundo = (f: string) => ({ ...bannerVazio(f), fundo: f });
+    const r = coresSugeridas({ categorias: [], marca: { corBarra: '#FFFFFF', corDestaque: '#ff6a00' }, banners: ['#ffffff', '#111111', '#111111', '#222222', '#333333', '#444444', '#555555'].map(fundo) } as unknown as ArquivoCatalogo);
+    expect(r.marca.map((c) => c.cor)).toEqual(['#ffffff', '#ff6a00']);
+    expect(r.usadas).toEqual(['#111111', '#222222', '#333333', '#444444']);
+  });
+});

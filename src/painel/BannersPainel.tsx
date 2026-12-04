@@ -5,7 +5,7 @@ import { ArteBanner } from '../components/ArteBanner';
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
 import { alturaDoBanner, completarBanner, destinoDisponivel, ehCategoriaDeBrindes, FOTOS_DO_MODELO, loja, nomeDoDestino, novoId, type Banner, type ModeloBanner } from '../lib/loja';
 import { ROTULO } from './estilos';
-import { bannerSemErros, bannerVazio, errosDoBanner, limparBanner, type ErrosDoBanner } from './banners';
+import { bannerSemErros, bannerVazio, coresSugeridas, errosDoBanner, limparBanner, type ErrosDoBanner } from './banners';
 import { Aviso, campo, Interruptor } from './Ficha';
 import { BotoesSalvar } from './BotoesSalvar';
 import { ErroPainel } from './github';
@@ -287,6 +287,7 @@ export function FichaBanner({ inicial, arquivo, foto, salvar, apagar, voltar, re
 
           <div className="py-5">
             <CampoCor id="banner-fundo" rotulo="Cor de fundo" ajuda="O texto e o botão mudam de cor sozinhos." valor={b.fundo} erro={ec.fundo} mudar={(v) => mudar('fundo', v)} />
+            <CoresRapidas arquivo={arquivo} atual={b.fundo} escolher={(cor) => mudar('fundo', cor)} />
           </div>
 
           {/* Varal de Natal e estrelas saíram do painel em 29/11/2026 (eram só do Natal). Banner que já
@@ -376,3 +377,29 @@ export function BarraSalvar({ erros, conflito, recarregar, ocupado, alterado, sa
   );
 }
 
+
+// Bolinhas de cor: as da marca e as já usadas em outros banners (coresSugeridas).
+function CoresRapidas({ arquivo, atual, escolher }: { arquivo: ArquivoCatalogo; atual: string; escolher: (cor: string) => void }) {
+  const { marca, usadas } = useMemo(() => coresSugeridas(arquivo), [arquivo]);
+  const bolinha = (cor: string, nome: string, rotulo?: string) => (
+    <button key={cor} type="button" onClick={() => escolher(cor)} aria-label={`Usar ${nome} (${cor.toUpperCase()})`} title={cor.toUpperCase()}
+      className={`inline-flex min-h-11 items-center gap-2 rounded-full pr-2 text-[14px] font-medium ${rotulo ? 'pl-1' : 'px-1'}`}>
+      <span className={`size-8 rounded-full ring-1 ring-black/15 ${atual.toLowerCase() === cor ? 'outline-2 outline-offset-2 outline-acento-escuro' : ''}`} style={{ background: cor }} />
+      {rotulo}
+    </button>
+  );
+  return (
+    <div className="mt-3 space-y-1.5 text-[13px] text-suave">
+      <div className="flex flex-wrap items-center gap-x-2">
+        <span className="w-[92px] shrink-0">Da sua marca:</span>
+        {marca.map((c) => bolinha(c.cor, `a cor ${c.nome.toLowerCase()}`, c.nome))}
+      </div>
+      {usadas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-1">
+          <span className="w-[92px] shrink-0">Já usadas:</span>
+          {usadas.map((cor) => bolinha(cor, 'esta cor'))}
+        </div>
+      )}
+    </div>
+  );
+}

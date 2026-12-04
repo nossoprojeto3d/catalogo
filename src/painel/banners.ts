@@ -1,4 +1,5 @@
 import type { ArquivoCatalogo } from '../lib/catalogo';
+import { completarMarca } from '../lib/marca';
 import { completarLoja, FOTOS_DO_MODELO, nomeDoDestino, type Banner, type Loja } from '../lib/loja';
 
 // Regras dos banners e da loja no painel, sem tela nem internet: dá para testar sozinhas.
@@ -89,3 +90,21 @@ export function errosDaLoja(l: Loja): ErrosDaLoja {
 }
 
 export const lojaSemErros = (e: ErrosDaLoja) => !e.whatsapp && !e.instagram && !e.combos && !e.antesDePedir;
+
+// Cores para escolher com um toque na ficha do banner (opção A de 04/12/2026): as duas da
+// Identidade e até 4 fundos dos banners que a loja já tem, sem repetir. Vêm do arquivo,
+// então aparecem em qualquer aparelho.
+export function coresSugeridas(arquivo: ArquivoCatalogo): { marca: { nome: string; cor: string }[]; usadas: string[] } {
+  const m = completarMarca(arquivo.marca);
+  const marca = m.corBarra === m.corDestaque ? [{ nome: 'Barra e destaque', cor: m.corBarra }] : [{ nome: 'Barra', cor: m.corBarra }, { nome: 'Destaque', cor: m.corDestaque }];
+  const vistas = new Set(marca.map((c) => c.cor));
+  const usadas: string[] = [];
+  for (const b of arquivo.banners ?? []) {
+    const cor = String(b.fundo ?? '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(cor) || vistas.has(cor)) continue;
+    vistas.add(cor);
+    usadas.push(cor);
+    if (usadas.length === 4) break;
+  }
+  return { marca, usadas };
+}
