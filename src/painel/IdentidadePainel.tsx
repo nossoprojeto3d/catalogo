@@ -11,6 +11,7 @@ import { Aviso, campo } from './Ficha';
 import { carregarImagem, gerarIcone, prepararLogo, type LogoPreparada } from './foto';
 import { ErroPainel } from './github';
 import { arquivoDaMarca, caminhoDaMarca, errosDaMarca, marcaSemErros, normalizarCor, precisaDeIcones, type ErrosDaMarca } from './identidade';
+import { CoresDaIdentidade } from './CoresRapidas';
 
 export type PedidoMarca = { original: Marca; marca: Marca; imagens: { caminho: string; base64: string }[]; apagar: string[] };
 
@@ -171,8 +172,14 @@ export function IdentidadePainel({ arquivo, urlImagem, salvar, recarregar, avisa
           </div>
 
           <div className="space-y-4 py-5">
-            <CampoCor id="marca-barra" rotulo="Cor da barra" ajuda="Topo, rodapé e barra de baixo no celular." valor={m.corBarra} erro={ec.corBarra} mudar={(v) => mudar('corBarra', v)} />
-            <CampoCor id="marca-destaque" rotulo="Cor de destaque" ajuda="Botões e seleção." valor={m.corDestaque} erro={ec.corDestaque} mudar={(v) => mudar('corDestaque', v)} />
+            <div>
+              <CampoCor id="marca-barra" rotulo="Cor da barra" ajuda="Topo, rodapé e barra de baixo no celular." valor={m.corBarra} erro={ec.corBarra} mudar={(v) => mudar('corBarra', v)} />
+              <CoresDaIdentidade arquivo={arquivo} atual={m.corBarra} escolher={(cor) => mudar('corBarra', cor)} />
+            </div>
+            <div>
+              <CampoCor id="marca-destaque" rotulo="Cor de destaque" ajuda="Botões e seleção." valor={m.corDestaque} erro={ec.corDestaque} mudar={(v) => mudar('corDestaque', v)} />
+              <CoresDaIdentidade arquivo={arquivo} atual={m.corDestaque} escolher={(cor) => mudar('corDestaque', cor)} />
+            </div>
           </div>
         </div>
 
