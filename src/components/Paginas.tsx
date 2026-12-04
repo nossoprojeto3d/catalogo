@@ -120,7 +120,8 @@ export function PaginaInicio() {
                       <div className="aspect-square overflow-hidden rounded-full bg-superficie-2 ring-1 ring-linha">
                         {foto && <FotoProduto decorativa produto={foto} tamanhos="112px" />}
                       </div>
-                      <p className="mt-2 text-[13px] font-medium leading-tight md:text-[14px]">{c.nome}</p>
+                      {/* Nome comprido em maiúsculas (ORGANIZADORES) não passa da bolinha: quebra com hífen. */}
+                      <p lang="pt-BR" className="mt-2 line-clamp-3 text-[13px] font-medium leading-tight hyphens-auto [overflow-wrap:anywhere] md:text-[14px]">{c.nome}</p>
                     </a>
                   </li>
                 );
