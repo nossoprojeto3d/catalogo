@@ -57,6 +57,21 @@ export function aplicarPeca(arquivo: ArquivoCatalogo, peca: Peca, categoria: str
   };
 }
 
+// Peças de exemplo do modelo de loja (EX-01 "Produto de exemplo", EX-02 "Brinde de exemplo"):
+// só mostram ao dono como o site fica. Saem sozinhas quando ele salva a primeira peça dele,
+// junto com as categorias que ficarem vazias por causa delas.
+export const ehPecaDeExemplo = (p: { codigo: string; nome: string }) => /^EX-\d+$/i.test(p.codigo) && /exemplo/i.test(p.nome);
+
+export function tirarExemplos(arquivo: ArquivoCatalogo): { arquivo: ArquivoCatalogo; codigos: string[] } {
+  const codigos = arquivo.categorias.flatMap((c) => c.produtos.filter(ehPecaDeExemplo).map((p) => p.codigo));
+  if (!codigos.length) return { arquivo, codigos };
+  const categorias = arquivo.categorias
+    .map((c) => ({ ...c, produtos: c.produtos.filter((p) => !ehPecaDeExemplo(p)), soExemplos: c.produtos.length > 0 && c.produtos.every(ehPecaDeExemplo) }))
+    .filter((c) => !c.soExemplos)
+    .map(({ soExemplos: _s, ...c }) => c);
+  return { arquivo: { ...arquivo, categorias }, codigos };
+}
+
 export function removerPeca(arquivo: ArquivoCatalogo, codigo: string): ArquivoCatalogo {
   return {
     ...arquivo,

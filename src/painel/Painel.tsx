@@ -19,7 +19,7 @@ import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
 import { ErroPainel, gravar, lerDados, RAMO, type Dados } from './github';
 import { FILTROS_INICIAIS, Lista, type FiltrosLista } from './Lista';
-import { acharPeca, aplicarPeca, descreverMudanca, gerarCodigo, mesmaPeca, removerPeca, type Localizada } from './pecas';
+import { acharPeca, aplicarPeca, descreverMudanca, ehPecaDeExemplo, gerarCodigo, mesmaPeca, removerPeca, tirarExemplos, type Localizada } from './pecas';
 
 const AVISO_PUBLICACAO = RAMO === 'main' ? 'Aparece no site em 1 a 2 minutos.' : 'Modo de teste: salvo só na branch teste, o site não muda.';
 const MSG_PECA_MUDOU = 'Outra pessoa alterou esta peça agora há pouco. Recarregue a lista para ver a versão nova.';
@@ -192,16 +192,20 @@ export function Painel({ conta }: { conta?: Conta }) {
       const completa = { ...peca, codigo };
       const nomeFoto = `${codigo.toUpperCase()}.jpg`;
       const fotoAntiga = atual.fotos.get(normalizar(codigo));
-      const arquivo = aplicarPeca(atual.arquivo, completa, categoria);
+      // Primeira peça de verdade: as peças de exemplo do modelo saem junto (com as fotos).
+      const semExemplos = !original && !ehPecaDeExemplo(completa) ? tirarExemplos(atual.arquivo) : { arquivo: atual.arquivo, codigos: [] };
+      const fotosDosExemplos = semExemplos.codigos.map((c) => atual.fotos.get(normalizar(c))).filter((f): f is string => !!f);
+      const arquivo = aplicarPeca(semExemplos.arquivo, completa, categoria);
       const shaCommit = await gravar({
         shaBase: atual.shaCommit,
         arquivo,
         mensagem: descreverMudanca(original, { peca: completa, categoria }, !!foto, nome),
         fotoNova: foto ? { nome: nomeFoto, base64: foto } : undefined,
-        apagarFotos: foto && fotoAntiga && fotoAntiga !== nomeFoto ? [fotoAntiga] : [],
+        apagarFotos: [...(foto && fotoAntiga && fotoAntiga !== nomeFoto ? [fotoAntiga] : []), ...fotosDosExemplos],
       });
       codigoSalvo = codigo;
       const fotos = new Map(atual.fotos);
+      for (const c of semExemplos.codigos) fotos.delete(normalizar(c));
       if (foto) fotos.set(normalizar(codigo), nomeFoto);
       return { arquivo, shaCommit, fotos };
     });

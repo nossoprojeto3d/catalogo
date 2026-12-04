@@ -4,7 +4,7 @@ import { categoriasDoArquivo, montarCategoria, type ArquivoCatalogo, type Peca }
 import { alturaDoBanner, completarBanner, completarLoja, LOJA_PADRAO, type Banner } from '../lib/loja';
 import { aplicarBanner, aplicarLoja, bannerSemErros, bannerVazio, descreverBanner, errosDaLoja, errosDoBanner, limparBanner, lojaSemErros, moverBanner, removerBanner } from './banners';
 import { promptDaFoto } from './promptFoto';
-import { acharPeca, aplicarPeca, descreverMudanca, errosDaPeca, gerarCodigo, mesmaPeca, normalizarPreco, removerPeca } from './pecas';
+import { acharPeca, aplicarPeca, descreverMudanca, errosDaPeca, gerarCodigo, mesmaPeca, normalizarPreco, removerPeca, ehPecaDeExemplo, tirarExemplos } from './pecas';
 
 const peca = (codigo: string, extra: Partial<Peca> = {}): Peca => ({
   nome: codigo, codigo, descricao: '', preco: '10,00', foto: '', cores: [], combos: {}, maisVendido: null, esgotado: false, ...extra,
@@ -182,5 +182,24 @@ describe('demonstração antiga', () => {
     expect(novo.categorias).toHaveLength(1);
     const atual = { categorias: [], banners: [{ id: 'fe', modelo: 'cartao' }] } as never;
     expect(atualizarDemo(atual, original)).toBe(atual);
+  });
+});
+
+describe('peças de exemplo do modelo', () => {
+  const pc = (codigo: string, nome: string) => ({ codigo, nome, descricao: '', preco: '10,00', foto: '', cores: [], combos: {}, maisVendido: null, esgotado: false });
+  it('saem com as categorias que só tinham exemplo', () => {
+    const arquivo = { categorias: [
+      { nome: 'Produtos', produtos: [pc('EX-01', 'Produto de exemplo')] },
+      { nome: 'Brindes', produtos: [pc('EX-02', 'Brinde de exemplo')] },
+      { nome: 'Times', produtos: [pc('TIM-01', 'Mascote')] },
+    ] } as unknown as ArquivoCatalogo;
+    const r = tirarExemplos(arquivo);
+    expect(r.codigos).toEqual(['EX-01', 'EX-02']);
+    expect(r.arquivo.categorias.map((c) => c.nome)).toEqual(['Times']);
+  });
+  it('não mexe em peça de verdade com código EX', () => {
+    expect(ehPecaDeExemplo({ codigo: 'EX-03', nome: 'Expositor' })).toBe(false);
+    const arquivo = { categorias: [{ nome: 'Times', produtos: [pc('TIM-01', 'Mascote')] }] } as unknown as ArquivoCatalogo;
+    expect(tirarExemplos(arquivo).arquivo).toBe(arquivo);
   });
 });
