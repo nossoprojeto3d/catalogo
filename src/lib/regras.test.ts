@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { buscar, categoriasDeVarejo, interpretarCSV, lerCombos, montarCategoria, ordenarPor, queridinhos, type Produto } from './catalogo';
-import { paginaDoProduto } from '../../scripts/plugin-compartilhar';
+import { paginaDoProduto, sitemapDeImagens } from '../../scripts/plugin-compartilhar';
 import { descontoDaQuantidade, paraNumero, precoUnitario, temCombos, textoDoTotal, totalDoItem } from './preco';
 import { linkWhatsapp, mensagemAviseMe, mensagemPedido as mensagemBruta } from './whatsapp';
 import { bannersVisiveis, completarLoja, definirLoja, listarQuantidades, tonsDoFundo } from './loja';
@@ -35,6 +35,16 @@ const porCodigo = (codigo: string) => [...kids.produtos, ...org.produtos].find((
 const produto = (dados: Partial<Produto>): Produto => ({
   nome: 'Peça', codigo: '', descricao: '', preco: '', foto: '',
   cores: [], combos: {}, maisVendido: null, esgotado: false, categoria: 'Kids', ...dados,
+});
+
+describe('sitemap das fotos (Google Imagens)', () => {
+  it('lista cada foto com o endereço completo e escapa caracteres especiais', () => {
+    const xml = sitemapDeImagens('https://nossoprojeto3d.com.br/catalogo/', ['DEC-01.jpg', 'pasta/Vaso & cia.jpg']);
+    expect(xml).toContain('<loc>https://nossoprojeto3d.com.br/catalogo/</loc>');
+    expect(xml).toContain('<image:loc>https://nossoprojeto3d.com.br/catalogo/imagens/DEC-01.jpg</image:loc>');
+    expect(xml).toContain('imagens/pasta/Vaso%20%26%20cia.jpg');
+    expect(xml.match(/<image:image>/g)).toHaveLength(2);
+  });
 });
 
 describe('planilha real', () => {

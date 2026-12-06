@@ -74,6 +74,21 @@ function paraPagina(produtos: ReturnType<typeof queridinhos>, fotos: string[]) {
     .filter((p) => p.foto);
 }
 
+// sitemap-imagens.xml: as fotos das peças para o Google Imagens (só a Nosso Projeto).
+// Não muda nada no site: o Google liga cada foto ao nome da peça pelo alt da imagem no catálogo.
+// O endereço dele está no robots.txt do site principal (nossoprojeto3d.github.io).
+export function sitemapDeImagens(site: string, fotos: string[]) {
+  const imagens = fotos.map((f) => `    <image:image><image:loc>${escapar(`${site}imagens/${f.split('/').map(encodeURIComponent).join('/')}`)}</image:loc></image:image>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
+  <url>
+    <loc>${escapar(site)}</loc>
+${imagens.slice(0, 1000).join('\n')}
+  </url>
+</urlset>
+`;
+}
+
 export function pluginCompartilhar(caminho: string): Plugin {
   return {
     name: 'np3d-compartilhar',
@@ -87,6 +102,9 @@ export function pluginCompartilhar(caminho: string): Plugin {
       const arquivo = bloqueada ? arquivoDeLojaBloqueada(lido) : lido;
       this.emitFile({ type: 'asset', fileName: 'queridinhos.json', source: JSON.stringify(listaDeQueridinhos(arquivo, listarFotos())) });
       this.emitFile({ type: 'asset', fileName: 'brindes.json', source: JSON.stringify(listaDeBrindes(arquivo, listarFotos())) });
+      if (!bloqueada && !ehOutraLoja()) {
+        this.emitFile({ type: 'asset', fileName: 'sitemap-imagens.xml', source: sitemapDeImagens(site, listarFotos()) });
+      }
       for (const foto of bloqueada ? [] : listarFotos()) {
         const codigo = foto.split('/').pop()!.replace(/\.[^.]+$/, '');
         this.emitFile({
