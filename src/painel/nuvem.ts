@@ -140,6 +140,10 @@ export const apagarLoja = (slug: string, confirmacao: string) =>
 export const mudarDominio = (slug: string, dominio: string) =>
   chamarLojas<{ slug: string; dominio: string | null; site: string }>({ acao: 'dominio', slug, dominio }, 'Não foi possível mudar o domínio. Tente de novo.');
 
+// Estado do cadeado do domínio no GitHub; liga o "HTTPS obrigatório" quando o cadeado sai (dominio.ts).
+export const conferirDominioNoGithub = (slug: string) =>
+  chamarLojas<{ dominio: string; certificado: string | null; httpsObrigatorio: boolean }>({ acao: 'conferir-dominio', slug }, 'Não foi possível conferir o domínio no GitHub.');
+
 /* ---------- lembretes de cobrança (só o administrador) ---------- */
 
 export async function listarCobrancas(): Promise<Cobranca[]> {

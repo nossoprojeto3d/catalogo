@@ -6,6 +6,8 @@
 // - apagar: apaga o repositório (o site sai do ar), a loja e o cadastro do dono. Pede `confirmacao` = slug.
 // - dominio: liga (ou tira, com `dominio` vazio) o domínio próprio da loja: avisa o GitHub Pages e grava
 //   `dominio` no catalogo.json, que faz a rotina montar o site na raiz do domínio.
+// - conferir-dominio: lê no GitHub o estado do cadeado (certificado) do domínio; quando o cadeado
+//   sai, liga o "HTTPS obrigatório"; se o GitHub desistiu do cadeado, pede de novo.
 // A loja da Nosso Projeto (`catalogo`) nunca é bloqueada nem apagada por aqui.
 // Usa o segredo GITHUB_TOKEN (precisa de Administration, Contents e Pages em todos os repositórios).
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -133,7 +135,7 @@ function chamarGithub(token: string) {
 // Bloquear, desbloquear ou apagar uma loja que já existe.
 // deno-lint-ignore no-explicit-any
 async function mudarLoja(acao: string, pedido: { slug?: string; confirmacao?: string; dominio?: string }, admin: any, falhar: Falhar, responder: Responder) {
-  if (!['bloquear', 'desbloquear', 'apagar', 'dominio'].includes(acao)) return falhar('Ação desconhecida.');
+  if (!['bloquear', 'desbloquear', 'apagar', 'dominio', 'conferir-dominio'].includes(acao)) return falhar('Ação desconhecida.');
   const slug = (pedido.slug ?? '').trim().toLowerCase();
   if (slug === LOJA_DA_CASA) return falhar('A loja da Nosso Projeto 3D não pode ser mudada por aqui.');
   const { data: loja } = await admin.from('catalogo_lojas').select('slug, nome, repo, dono_id, bloqueada, dominio').eq('slug', slug).maybeSingle();
@@ -167,6 +169,22 @@ async function mudarLoja(acao: string, pedido: { slug?: string; confirmacao?: st
     });
     return gravado.ok ? null : `Não consegui gravar no catálogo da loja (${gravado.status}).`;
   };
+
+  if (acao === 'conferir-dominio') {
+    if (!loja.dominio) return falhar('Esta loja não tem domínio próprio.');
+    const lido = await github(`/repos/${loja.repo}/pages`);
+    if (!lido.ok) return falhar(`Não consegui ler o site no GitHub (${lido.status}).`, 502);
+    const pages = await lido.json();
+    let certificado: string | null = pages.https_certificate?.state ?? null;
+    let httpsObrigatorio = !!pages.https_enforced;
+    if (certificado === 'approved' && !httpsObrigatorio) {
+      httpsObrigatorio = (await github(`/repos/${loja.repo}/pages`, 'PUT', { cname: loja.dominio, https_enforced: true })).ok;
+    } else if (!certificado || ['errored', 'bad_authz', 'authorization_revoked'].includes(certificado)) {
+      // Gravar o domínio de novo faz o GitHub tentar o cadeado outra vez (ex.: o DNS ficou certo depois).
+      if ((await github(`/repos/${loja.repo}/pages`, 'PUT', { cname: loja.dominio })).ok) certificado = 'new';
+    }
+    return responder({ dominio: loja.dominio, certificado, httpsObrigatorio });
+  }
 
   if (acao === 'dominio') {
     const dominio = (pedido.dominio ?? '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/^www\./, '');

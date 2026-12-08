@@ -1,10 +1,11 @@
-import { ArrowLeft, ArrowSquareOut, ArrowsClockwise, Buildings, CaretRight, Check, CheckCircle, Copy, Lock, LockOpen, PencilSimple, Plus, Trash } from '@phosphor-icons/react';
+import { ArrowLeft, ArrowSquareOut, ArrowsClockwise, Buildings, CaretRight, Check, CheckCircle, ClockCountdown, Copy, Lock, LockOpen, PencilSimple, Plus, Trash, XCircle } from '@phosphor-icons/react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
 import { Botao, BotaoLink, IconeWhats } from '../components/Botoes';
 import { CAMPO, ROTULO } from './estilos';
 import { avisosDaCobranca, cobrancaVazia, dataCurta, hojeLocal, lerValor, mesSeguinte, valorEmReais, type Aviso, type Cobranca } from './cobranca';
-import { apagarLoja, bloquearLoja, criarLoja, enderecoDoNome, listarCobrancas, listarLojas, mudarDominio, salvarCobranca, siteDaLoja, type Loja, type LojaCriada, type LojaNova } from './nuvem';
+import { conferirDominio, consultarDns, IPS_DO_GITHUB, ALVO_DO_WWW, siteResponde, type Item, type Resumo } from './dominio';
+import { apagarLoja, bloquearLoja, conferirDominioNoGithub, criarLoja, enderecoDoNome, listarCobrancas, listarLojas, mudarDominio, salvarCobranca, siteDaLoja, type Loja, type LojaCriada, type LojaNova } from './nuvem';
 
 // Tela Lojas do administrador (opção A de 29/11/2026): lista das lojas e botão que abre a ficha de loja nova.
 // Tocar numa loja abre a ficha dela (opção B de 29/11/2026): links, domínio, bloqueio e, separado, apagar.
@@ -147,7 +148,6 @@ function LinhaLoja({ loja, cobranca, ativa, abrir }: { loja: Loja; cobranca?: Co
 const BLOCO_SOLTO = 'rounded-2xl bg-superficie p-4 ring-1 ring-linha md:p-5';
 const BLOCO = `mt-4 ${BLOCO_SOLTO}`;
 // Endereços do GitHub Pages para o DNS do domínio próprio.
-const IPS_DO_GITHUB = ['185.199.108.153', '185.199.109.153', '185.199.110.153', '185.199.111.153'];
 
 type PropsFicha = { loja: Loja; cobranca?: Cobranca; salvouCobranca: (c: Cobranca) => void; voltar: () => void; mudou: (l: Loja) => void; apagada: () => void };
 
@@ -182,7 +182,7 @@ function FichaDaLoja({ loja, cobranca, salvouCobranca, voltar, mudou, apagada }:
       const r = await mudarDominio(loja.slug, novo);
       mudou({ ...loja, dominio: r.dominio });
       setDominio(r.dominio ?? '');
-      toast.success(r.dominio ? `Domínio ligado. O site passa para ${r.dominio} em 1 a 2 minutos; o cadeado (https) sai em até 24 horas.` : 'Domínio tirado. A loja volta para o endereço da Nosso Projeto em 1 a 2 minutos.');
+      toast.success(r.dominio ? `Domínio salvo. Acompanhe a situação logo abaixo.` : 'Domínio tirado. A loja volta para o endereço da Nosso Projeto em 1 a 2 minutos.');
     } catch (falha) {
       setErroDominio(falha instanceof Error ? falha.message : 'Não foi possível mudar o domínio.');
     } finally {
@@ -241,15 +241,8 @@ function FichaDaLoja({ loja, cobranca, salvouCobranca, voltar, mudou, apagada }:
               <Botao className="flex-1 px-3" disabled={!!ocupado || !dominio.trim() || dominio.trim() === loja.dominio} onClick={() => void salvarDominio(dominio)}>{ocupado === 'dominio' ? 'Salvando...' : loja.dominio ? 'Salvar' : 'Salvar domínio'}</Botao>
               {loja.dominio && <Botao tom="contorno" className="flex-1 px-3" disabled={!!ocupado} onClick={() => void salvarDominio('')}>Tirar</Botao>}
             </div>
-            <details className="mt-4 text-[14px] leading-relaxed">
-              <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Como configurar o DNS (registro.br)</summary>
-              <ol className="list-decimal space-y-2 pl-5 text-suave">
-                <li>No registro.br, abra o domínio, vá em DNS e escolha "Editar zona".</li>
-                <li>Crie 4 registros do tipo <b className="text-texto">A</b>, com o nome vazio, um para cada endereço: {IPS_DO_GITHUB.map((ip, i) => <span key={ip}><code className="text-texto">{ip}</code>{i < IPS_DO_GITHUB.length - 1 ? ', ' : '.'}</span>)}</li>
-                <li>Crie um registro <b className="text-texto">CNAME</b> com o nome <code className="text-texto">www</code> apontando para <code className="text-texto">nossoprojeto3d.github.io</code>.</li>
-                <li>Salve o domínio aqui. O site muda em 1 a 2 minutos; o cadeado (https) sai em até 24 horas.</li>
-              </ol>
-            </details>
+            {loja.dominio && <SituacaoDoDominio key={loja.dominio} slug={loja.slug} dominio={loja.dominio} />}
+            <GuiaDoDns dominio={loja.dominio ?? (dominio.trim() || 'dominiodaloja.com.br')} />
           </section>
 
           <section className={BLOCO_SOLTO}>
@@ -547,5 +540,117 @@ function LojaPronta({ loja, voltar }: { loja: LojaCriada & LojaNova; voltar: () 
         <Botao tom="contorno" icone={<Copy size={20} />} onClick={() => void copiar()}>Copiar mensagem</Botao>
       </div>
     </div>
+  );
+}
+
+/* ---------- domínio próprio: situação e guia (opção A de 07/12/2026, regras em dominio.ts) ---------- */
+
+const COR_DO_SELO: Record<Resumo['estado'], string> = { ok: 'bg-green-100 text-green-800', espera: 'bg-amber-100 text-amber-900', falta: 'bg-red-100 text-red-800' };
+
+function IconeDoItem({ estado }: { estado: Item['estado'] }) {
+  if (estado === 'ok') return <CheckCircle size={20} weight="fill" className="mt-px shrink-0 text-green-700" aria-label="Certo" />;
+  if (estado === 'espera') return <ClockCountdown size={20} className="mt-px shrink-0 text-amber-700" aria-label="Esperando" />;
+  return <XCircle size={20} weight="fill" className="mt-px shrink-0 text-red-700" aria-label="Falta" />;
+}
+
+function SituacaoDoDominio({ slug, dominio }: { slug: string; dominio: string }) {
+  const [conferindo, setConferindo] = useState(true);
+  const [erro, setErro] = useState('');
+  const [resultado, setResultado] = useState<{ itens: Item[]; resumo: Resumo } | null>(null);
+
+  const conferir = useCallback(async () => {
+    setConferindo(true);
+    setErro('');
+    try {
+      const [dns, servidor, site] = await Promise.all([consultarDns(dominio), conferirDominioNoGithub(slug).catch(() => null), siteResponde(dominio)]);
+      setResultado(conferirDominio(dns, servidor, site));
+    } catch (falha) {
+      setErro(falha instanceof Error ? falha.message : 'Não foi possível conferir agora.');
+    } finally {
+      setConferindo(false);
+    }
+  }, [slug, dominio]);
+
+  useEffect(() => { void conferir(); }, [conferir]);
+
+  return (
+    <div className="mt-4">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="text-[15px] font-semibold">Situação</h3>
+        {resultado && !conferindo && <span className={`rounded-full px-2.5 py-0.5 text-[12px] font-bold ${COR_DO_SELO[resultado.resumo.estado]}`}>{resultado.resumo.selo}</span>}
+      </div>
+      {conferindo && <p role="status" className="py-3 text-[14px] text-suave">Conferindo {dominio}...</p>}
+      {erro && !conferindo && <p role="alert" className="py-2 text-[14px] font-medium text-red-700">{erro}</p>}
+      {resultado && !conferindo && (
+        <ul className="mt-1">
+          {resultado.itens.map((item) => (
+            <li key={item.nome} className="flex gap-2 border-t border-linha py-2 text-[14px] leading-snug first:border-t-0">
+              <IconeDoItem estado={item.estado} />
+              <span><b className="font-semibold">{item.nome}:</b> <span className="text-suave">{item.texto}</span></span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <Botao tom="contorno" className="mt-2 w-full" disabled={conferindo} icone={<ArrowsClockwise size={18} />} onClick={() => void conferir()}>{conferindo ? 'Conferindo...' : 'Conferir de novo'}</Botao>
+    </div>
+  );
+}
+
+function Copiar({ texto }: { texto: string }) {
+  const [copiado, setCopiado] = useState(false);
+  return (
+    <button
+      type="button"
+      onClick={() => { void navigator.clipboard.writeText(texto).then(() => { setCopiado(true); setTimeout(() => setCopiado(false), 1500); }); }}
+      className="ml-1 inline-flex min-h-8 items-center gap-1 rounded-full px-2 align-middle text-[12px] font-semibold text-texto ring-1 ring-linha"
+      aria-label={`Copiar ${texto}`}
+    >
+      {copiado ? <Check size={14} /> : <Copy size={14} />} {copiado ? 'Copiado' : 'Copiar'}
+    </button>
+  );
+}
+
+const Valor = ({ texto }: { texto: string }) => <span className="whitespace-nowrap"><code className="rounded bg-superficie-2 px-1 text-texto">{texto}</code><Copiar texto={texto} /></span>;
+
+function GuiaDoDns({ dominio }: { dominio: string }) {
+  return (
+    <details className="mt-4 text-[14px] leading-relaxed">
+      <summary className="min-h-11 cursor-pointer py-2.5 font-semibold">Como configurar o domínio (passo a passo)</summary>
+      <div className="space-y-4 text-suave">
+        <p><b className="text-texto">Antes:</b> o dono compra o domínio no registro.br, no CPF ou CNPJ dele. Combine quem vai fazer os registros: o dono, ou você com o acesso dele.</p>
+        <div>
+          <p className="font-semibold text-texto">1. No registro.br (painel.registro.br)</p>
+          <ol className="mt-1 list-decimal space-y-2 pl-5">
+            <li>Entre na conta onde o domínio foi comprado, abra <b className="text-texto">Domínios</b> e clique em <b className="text-texto">{dominio}</b>.</li>
+            <li>Na parte <b className="text-texto">DNS</b>, confira que usa os <b className="text-texto">servidores do Registro.br</b>. Se estiver outro, troque para "Utilizar os servidores DNS do Registro.br" e espere alguns minutos.</li>
+            <li>Clique em <b className="text-texto">Configurar zona DNS</b> (ou "Editar zona").</li>
+            <li>Se já existir entrada A, AAAA ou CNAME com nome vazio ou <code className="text-texto">www</code>, apague (costuma ser de "domínio estacionado").</li>
+            <li>
+              Clique em <b className="text-texto">Nova entrada</b> 4 vezes: tipo <b className="text-texto">A</b>, nome <b className="text-texto">vazio</b>, e em Dados um destes endereços por vez:
+              <span className="mt-1.5 flex flex-col gap-1.5">{IPS_DO_GITHUB.map((ip) => <Valor key={ip} texto={ip} />)}</span>
+            </li>
+            <li>Mais uma <b className="text-texto">Nova entrada</b>: tipo <b className="text-texto">CNAME</b>, nome <Valor texto="www" />, dados <Valor texto={ALVO_DO_WWW} /></li>
+            <li>Clique em <b className="text-texto">Salvar alterações</b>. Costuma valer em minutos; às vezes leva algumas horas.</li>
+          </ol>
+        </div>
+        <div>
+          <p className="font-semibold text-texto">2. Aqui no painel</p>
+          <ol className="mt-1 list-decimal space-y-2 pl-5">
+            <li>Escreva o domínio no campo acima, sem https e sem www, e toque em <b className="text-texto">Salvar domínio</b>.</li>
+            <li>Acompanhe a <b className="text-texto">Situação</b>: cada item fica verde quando está certo. Se algum ficar vermelho, ela diz o que corrigir no registro.br.</li>
+            <li>O cadeado (https) sai em até 24 horas depois que o DNS estiver certo. Volte e toque em <b className="text-texto">Conferir de novo</b>: quando sair, o painel deixa o https obrigatório sozinho.</li>
+          </ol>
+        </div>
+        <div>
+          <p className="font-semibold text-texto">3. Para terminar</p>
+          <ol className="mt-1 list-decimal space-y-2 pl-5">
+            <li>Com a Situação em <b className="text-texto">Funcionando</b>, abra o site e toque em "Área da loja" no rodapé para ver o painel abrir.</li>
+            <li>Anote o vencimento do domínio no cartão <b className="text-texto">Cobrança</b> (o registro.br cobra todo ano).</li>
+            <li>Mande o endereço novo para o dono.</li>
+          </ol>
+        </div>
+        <p>Não precisa mexer no Google Cloud nem no Supabase: o login das lojas passa por nossoprojeto3d.com.br.</p>
+      </div>
+    </details>
   );
 }
