@@ -8,7 +8,7 @@ export function BotoesSalvar({ ocupado, alterado, salvar, descartar }: { ocupado
       {alterado && !ocupado && (
         <Botao type="button" tom="contorno" className="shrink-0" onClick={descartar}>Descartar</Botao>
       )}
-      <Botao type="button" className="min-w-0 flex-1 disabled:opacity-50 md:w-72 md:flex-none" onClick={salvar} disabled={ocupado || !alterado}>
+      <Botao type="button" className="min-w-0 flex-1 md:w-72 md:flex-none" onClick={salvar} disabled={ocupado || !alterado}>
         {ocupado ? 'Salvando...' : alterado ? 'Salvar no site' : 'Nenhuma alteração'}
       </Botao>
     </div>

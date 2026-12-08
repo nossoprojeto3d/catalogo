@@ -11,7 +11,9 @@ const TONS: Record<Tom, string> = {
 };
 
 const base =
-  'inline-flex min-h-[52px] select-none items-center justify-center gap-2 rounded-full px-5 text-center text-[16px] font-semibold transition-[background-color,box-shadow,scale] duration-200 active:scale-[0.98]';
+  'inline-flex min-h-[52px] select-none items-center justify-center gap-2 rounded-full px-5 text-center text-[16px] font-semibold transition-[background-color,box-shadow,scale] duration-200 active:scale-[0.98]' +
+  // Desativado em cinza (opção B de 08/12/2026): o limão fica só no que dá para tocar.
+  ' disabled:cursor-not-allowed disabled:bg-superficie-2 disabled:text-texto/40 disabled:ring-0 disabled:hover:bg-superficie-2 disabled:active:scale-100';
 
 export function BotaoLink({ tom = 'acento', icone, children, className = '', ...props }: ComponentProps<'a'> & { tom?: Tom; icone?: ReactNode }) {
   return (
