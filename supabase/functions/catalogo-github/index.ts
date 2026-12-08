@@ -3,6 +3,7 @@
 // catalogo_membros e ser o dono da loja (ou o administrador). Só repassa as chamadas
 // que o painel usa, no repositório de dados da loja (catalogo_lojas.repo).
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { arvorePermitida, blobPermitido } from './regras.ts';
 
 const CONTA = 'nossoprojeto3d/';
 const ORIGENS = ['https://nossoprojeto3d.com.br', 'https://www.nossoprojeto3d.com.br', 'http://localhost:5173'];
@@ -82,6 +83,9 @@ Deno.serve(async (req) => {
   const metodo = pedido.metodo ?? 'GET';
   const caminho = pedido.caminho ?? '';
   if (!PERMITIDOS.some(([m, padrao]) => m === metodo && padrao.test(caminho))) return responder({ painel: 'caminho' }, 403);
+  // Só os arquivos que o painel grava, e SVG sem código (ver regras.ts).
+  if (caminho === '/git/trees' && !arvorePermitida(pedido.corpo)) return responder({ painel: 'arquivo' }, 403);
+  if (caminho === '/git/blobs' && !blobPermitido(pedido.corpo)) return responder({ painel: 'arquivo' }, 403);
 
   const token = Deno.env.get('GITHUB_TOKEN');
   if (!token) return responder({ painel: 'sem-chave' }, 503);
