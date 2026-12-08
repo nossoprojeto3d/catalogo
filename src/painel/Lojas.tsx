@@ -248,7 +248,6 @@ function FichaDaLoja({ loja, cobranca, salvouCobranca, voltar, mudou, apagada }:
                 <li>Crie 4 registros do tipo <b className="text-texto">A</b>, com o nome vazio, um para cada endereço: {IPS_DO_GITHUB.map((ip, i) => <span key={ip}><code className="text-texto">{ip}</code>{i < IPS_DO_GITHUB.length - 1 ? ', ' : '.'}</span>)}</li>
                 <li>Crie um registro <b className="text-texto">CNAME</b> com o nome <code className="text-texto">www</code> apontando para <code className="text-texto">nossoprojeto3d.github.io</code>.</li>
                 <li>Salve o domínio aqui. O site muda em 1 a 2 minutos; o cadeado (https) sai em até 24 horas.</li>
-                <li>Me avise para liberar o domínio no login do Google do painel.</li>
               </ol>
             </details>
           </section>
