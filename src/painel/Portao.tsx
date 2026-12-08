@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Camadas, Logo } from '../components/Botoes';
 import { aplicarMarca, aplicarMarcaLembrada, completarMarca, marca } from '../lib/marca';
 import { Painel } from './Painel';
-import { criarNonce, entrarComGoogle, entrarComTokenDoGoogle, entrarNaLoja, ID_CLIENTE_GOOGLE, lerSessao, nuvem, primeiroNome, sairDaConta, type Entrada, type Membro } from './nuvem';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { criarNonce, CHAVE_PUBLICA, dominioDaLoja, entrarComGoogle, entrarComTokenDoGoogle, entrarNaLoja, ID_CLIENTE_GOOGLE, lerSessao, LOJA, nuvem, primeiroNome, sairDaConta, URL_SUPABASE, type Entrada, type Membro } from './nuvem';
+import { entregar, lerSessaoDaPonte, linkDaPonte, nuvemDaPonte, PEDIDO_DA_PONTE, usaPonte, type Pedido } from './ponte';
 
 // Porta do painel: login com o Google e aprovação do administrador antes de chegar à chave do GitHub.
 type Estado =
@@ -20,6 +22,12 @@ const ERRO_DA_VOLTA = new URLSearchParams(location.search || location.hash.slice
   ? 'O login não foi concluído. Tente de novo ou fale com o dono da loja.'
   : undefined;
 let erroMostrado = false;
+
+// Painel em domínio próprio: a sessão chega pela ponte de login (ponte.ts) no #. Lida e apagada
+// do endereço ao carregar o módulo, para não ficar no histórico.
+const SESSAO_DA_PONTE = usaPonte() ? lerSessaoDaPonte() : null;
+if (SESSAO_DA_PONTE) history.replaceState(null, '', location.pathname + location.search);
+let sessaoDaPonte: Promise<unknown> | null = SESSAO_DA_PONTE ? nuvem.auth.setSession(SESSAO_DA_PONTE) : null;
 function erroDaVolta(): string | undefined {
   if (!ERRO_DA_VOLTA) return undefined;
   if (!erroMostrado) history.replaceState(null, '', location.pathname);
@@ -28,6 +36,10 @@ function erroDaVolta(): string | undefined {
 }
 
 export function Portao() {
+  return PEDIDO_DA_PONTE ? <PortaoDaPonte pedido={PEDIDO_DA_PONTE} /> : <PortaoDaLoja />;
+}
+
+function PortaoDaLoja() {
   const [estado, setEstado] = useState<Estado>({ tipo: 'carregando' });
   const [nomeLoja, setNomeLoja] = useState(() => { aplicarMarcaLembrada({ titulo: false }); return marca().nome; });
 
@@ -46,6 +58,7 @@ export function Portao() {
   const conferir = useCallback(async () => {
     setEstado({ tipo: 'carregando' });
     try {
+      if (sessaoDaPonte) { await sessaoDaPonte.catch(() => null); sessaoDaPonte = null; }
       if (!(await lerSessao())) return setEstado({ tipo: 'entrar', erro: erroDaVolta() });
       setEstado({ tipo: 'membro', ...(await entrarNaLoja()) });
     } catch (falha) {
@@ -88,11 +101,11 @@ export function Portao() {
 
 /* ---------- moldura da entrada (opção B) ---------- */
 
-function Entrada({ nomeLoja, children }: { nomeLoja: string; children: ReactNode }) {
+function Entrada({ nomeLoja, voltar = import.meta.env.BASE_URL, children }: { nomeLoja: string; voltar?: string; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-fundo text-texto">
       <header className="relative overflow-hidden bg-barra px-4 pb-10 pt-[calc(env(safe-area-inset-top)+16px)] text-sobre-barra">
-        <a href={import.meta.env.BASE_URL} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-medium">
+        <a href={voltar} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-[15px] font-medium">
           <ArrowLeft size={20} /> Catálogo
         </a>
         <div className="mx-auto mt-4 flex max-w-md flex-col items-center text-center">
@@ -167,7 +180,7 @@ function carregarGoogle(): Promise<Gis> {
 
 // Desenha o botão do Google (o próprio Google desenha, no padrão dele). Se o script do Google não
 // carregar (bloqueador, rede), cai no login antigo, por redirecionamento.
-function BotaoDoGoogle({ falhar, entrou }: { falhar: (erro: string) => void; entrou: () => void }) {
+function BotaoDoGoogle({ falhar, entrou, cliente = nuvem }: { falhar: (erro: string) => void; entrou: () => void; cliente?: SupabaseClient }) {
   const lugar = useRef<HTMLDivElement>(null);
   const [situacao, setSituacao] = useState<'carregando' | 'pronto' | 'reserva' | 'entrando'>('carregando');
   // As funções mudam a cada render do Portão; o botão do Google é desenhado uma vez só.
@@ -188,7 +201,7 @@ function BotaoDoGoogle({ falhar, entrou }: { falhar: (erro: string) => void; ent
           callback: async ({ credential }: { credential: string }) => {
             setSituacao('entrando');
             try {
-              await entrarComTokenDoGoogle(credential, nonce.original);
+              await entrarComTokenDoGoogle(credential, nonce.original, cliente);
               avisos.current.entrou();
             } catch (falha) {
               setSituacao('pronto');
@@ -204,9 +217,9 @@ function BotaoDoGoogle({ falhar, entrou }: { falhar: (erro: string) => void; ent
       }
     })();
     return () => { ativo = false; };
-  }, []);
+  }, [cliente]);
 
-  if (situacao === 'reserva') return <BotaoReserva falhar={falhar} />;
+  if (situacao === 'reserva') return <BotaoReserva falhar={falhar} cliente={cliente} />;
   return (
     <div className="mt-6">
       {situacao === 'entrando' && <p role="status" className="py-3 text-center text-[15px] text-suave">Entrando...</p>}
@@ -217,12 +230,12 @@ function BotaoDoGoogle({ falhar, entrou }: { falhar: (erro: string) => void; ent
 }
 
 // Login antigo (vai até o Google e volta), usado só se o botão oficial não carregar.
-function BotaoReserva({ falhar }: { falhar: (erro: string) => void }) {
+function BotaoReserva({ falhar, cliente = nuvem }: { falhar: (erro: string) => void; cliente?: SupabaseClient }) {
   const [indo, setIndo] = useState(false);
   const ir = async () => {
     setIndo(true);
     try {
-      await entrarComGoogle(); // a página sai para o Google
+      await entrarComGoogle(cliente); // a página sai para o Google
     } catch (falha) {
       setIndo(false);
       falhar(falha instanceof Error ? falha.message : 'Não foi possível abrir o login do Google.');
@@ -231,12 +244,13 @@ function BotaoReserva({ falhar }: { falhar: (erro: string) => void }) {
   return <BotaoGrande onClick={() => void ir()} disabled={indo} icone={<LogoGoogle />}>{indo ? 'Abrindo o Google...' : 'Entrar com Google'}</BotaoGrande>;
 }
 
-function Entrar({ erro, falhar, entrou }: { erro?: string; falhar: (erro: string) => void; entrou: () => void }) {
+function Entrar({ erro, falhar, entrou, cliente }: { erro?: string; falhar: (erro: string) => void; entrou: () => void; cliente?: SupabaseClient }) {
   return (
     <>
       <h1 className="titulo text-[26px]">Área da loja</h1>
       <p className="mt-2 text-[15px] leading-relaxed text-suave">Entre com a sua conta Google para editar o catálogo.</p>
-      <BotaoDoGoogle falhar={falhar} entrou={entrou} />
+      {/* Domínio próprio: o login acontece em nossoprojeto3d.com.br e volta para cá (ponte.ts). */}
+      {usaPonte() && !cliente ? <BotaoPonte /> : <BotaoDoGoogle falhar={falhar} entrou={entrou} cliente={cliente} />}
       {erro && <p role="alert" className="mt-3 text-[15px] font-medium text-red-700">{erro}</p>}
       <p className="mt-5 text-[14px] leading-relaxed text-suave">Primeira vez? O seu pedido vai para aprovação do dono da loja.</p>
     </>
@@ -270,5 +284,91 @@ function Aguardando({ membro, outraLoja, bloqueada, conferir, sair }: { membro: 
       {!recusado && <BotaoGrande onClick={conferir} icone={<ArrowsClockwise size={20} />}>Já fui aprovado</BotaoGrande>}
       <BotaoSair sair={sair} />
     </>
+  );
+}
+
+/* ---------- ponte de login das lojas com domínio próprio (ponte.ts) ---------- */
+
+function BotaoPonte() {
+  const [indo, setIndo] = useState(false);
+  return (
+    <BotaoGrande onClick={() => { setIndo(true); location.href = linkDaPonte(LOJA); }} disabled={indo} icone={<LogoGoogle />}>
+      {indo ? 'Abrindo o Google...' : 'Entrar com Google'}
+    </BotaoGrande>
+  );
+}
+
+type EstadoPonte =
+  | { tipo: 'carregando' }
+  | { tipo: 'entrar'; erro?: string }
+  | { tipo: 'abrindo' }
+  | { tipo: 'erro'; mensagem: string }
+  | ({ tipo: 'membro' } & Entrada);
+
+// Em nossoprojeto3d.com.br/catalogo/painel/?entrar=<loja>: entra com o Google (cliente separado,
+// sem mexer na sessão da Nosso Projeto) e devolve a sessão para o painel da loja.
+function PortaoDaPonte({ pedido }: { pedido: Pedido }) {
+  const cliente = nuvemDaPonte(URL_SUPABASE, CHAVE_PUBLICA);
+  const site = pedido.de ? `https://${pedido.de}/` : `/${pedido.loja}/`;
+  const [estado, setEstado] = useState<EstadoPonte>({ tipo: 'carregando' });
+  const [nomeLoja, setNomeLoja] = useState('');
+
+  // Mostra a marca da loja (só a aparência; nada aqui decide para onde vai a sessão).
+  useEffect(() => {
+    fetch(`${site}catalogo.json`, { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((arquivo) => {
+        if (!arquivo?.marca) return;
+        const m = { ...arquivo.marca } as Record<string, unknown>;
+        for (const campo of ['logo', 'icone', 'favicon']) {
+          if (typeof m[campo] === 'string' && !/^https?:/.test(m[campo] as string)) m[campo] = new URL(m[campo] as string, new URL(site, location.href)).toString();
+        }
+        aplicarMarca(m, { titulo: false, lembrar: false });
+        const nome = completarMarca(m).nome;
+        setNomeLoja(nome);
+        document.title = `Painel - ${nome}`;
+      })
+      .catch(() => { /* fica sem marca */ });
+  }, [site]);
+
+  const seguir = useCallback(async () => {
+    setEstado({ tipo: 'carregando' });
+    try {
+      const sessao = (await cliente.auth.getSession()).data.session;
+      if (!sessao) return setEstado({ tipo: 'entrar', erro: erroDaVolta() });
+      const entrada = await entrarNaLoja(pedido.loja, cliente);
+      if (!(entrada.membro.situacao === 'aprovado' && entrada.pode)) return setEstado({ tipo: 'membro', ...entrada });
+      const dominio = await dominioDaLoja(pedido.loja, cliente);
+      if (dominio === undefined) return setEstado({ tipo: 'membro', ...entrada, pode: false });
+      setEstado({ tipo: 'abrindo' });
+      entregar(pedido.loja, dominio, sessao);
+    } catch (falha) {
+      setEstado({ tipo: 'erro', mensagem: falha instanceof Error ? falha.message : 'Algo deu errado. Tente de novo.' });
+    }
+  }, [cliente, pedido.loja]);
+
+  useEffect(() => { void seguir(); }, [seguir]);
+
+  const sair = useCallback(async () => {
+    await cliente.auth.signOut({ scope: 'local' }).catch(() => null);
+    setEstado({ tipo: 'entrar' });
+  }, [cliente]);
+
+  return (
+    <Entrada nomeLoja={nomeLoja} voltar={site}>
+      {(estado.tipo === 'carregando' || estado.tipo === 'abrindo') && (
+        <p role="status" className="py-6 text-center text-[15px] text-suave">{estado.tipo === 'abrindo' ? 'Abrindo o painel da loja...' : 'Conferindo o seu acesso...'}</p>
+      )}
+      {estado.tipo === 'entrar' && <Entrar erro={estado.erro} cliente={cliente} falhar={(erro) => setEstado({ tipo: 'entrar', erro })} entrou={() => void seguir()} />}
+      {estado.tipo === 'erro' && (
+        <>
+          <h1 className="titulo text-[26px]">Sem conexão</h1>
+          <p role="alert" className="mt-2 text-[15px] leading-relaxed text-suave">{estado.mensagem}</p>
+          <BotaoGrande onClick={() => void seguir()} icone={<ArrowsClockwise size={20} />}>Tentar de novo</BotaoGrande>
+          <BotaoSair sair={sair} />
+        </>
+      )}
+      {estado.tipo === 'membro' && <Aguardando membro={estado.membro} outraLoja={estado.membro.situacao === 'aprovado' && !estado.bloqueada} bloqueada={!!estado.bloqueada} conferir={() => void seguir()} sair={sair} />}
+    </Entrada>
   );
 }

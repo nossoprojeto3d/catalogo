@@ -127,6 +127,7 @@ const CHAVE_LEMBRADA = 'np3d_marca';
 
 // Endereço de um arquivo do site. Na demonstração, a imagem enviada fica no navegador.
 export function enderecoNoSite(caminho: string): string {
+  if (/^https:\/\//.test(caminho)) return caminho; // marca de outra loja (entrada da ponte de login)
   if (import.meta.env.VITE_DEMO) {
     try {
       const salvas = JSON.parse(localStorage.getItem('np3d_demo_imagens') ?? '{}') as Record<string, string>;
@@ -151,7 +152,8 @@ function trocarLink(rel: string, href: string) {
 }
 
 // Pinta a página com a marca. `titulo` troca o nome no título da aba (só no site).
-export function aplicarMarca(parcial?: Partial<Marca> | null, { titulo = true } = {}) {
+// `lembrar: false` não guarda a marca (ex.: marca de outra loja mostrada na ponte de login).
+export function aplicarMarca(parcial?: Partial<Marca> | null, { titulo = true, lembrar = true } = {}) {
   atual = completarMarca(parcial);
   const raiz = document.documentElement;
   for (const [nome, valor] of Object.entries(variaveisDaMarca(atual))) raiz.style.setProperty(nome, valor);
@@ -161,7 +163,7 @@ export function aplicarMarca(parcial?: Partial<Marca> | null, { titulo = true } 
     trocarLink('icon', enderecoNoSite(atual.favicon));
     trocarLink('apple-touch-icon', enderecoNoSite(atual.icone));
   }
-  try { localStorage.setItem(CHAVE_LEMBRADA, JSON.stringify(atual)); } catch { /* navegador sem espaço */ }
+  if (lembrar) try { localStorage.setItem(CHAVE_LEMBRADA, JSON.stringify(atual)); } catch { /* navegador sem espaço */ }
 }
 
 // Antes do catálogo chegar, usa a marca da última visita (evita piscar com as cores padrão).

@@ -3,7 +3,10 @@ import { createRoot } from 'react-dom/client';
 import { Toaster } from 'sonner';
 import { Painel } from './Painel';
 import { Portao } from './Portao';
+import { irParaHttps } from '../lib/https';
 import '../styles.css';
+
+irParaHttps();
 
 // Demonstração local (npm run dev:demo): o painel grava no navegador, não no GitHub.
 if (import.meta.env.VITE_DEMO) (await import('../demo')).instalarGithubFalso();

@@ -1,5 +1,6 @@
-import { createClient, type Session } from '@supabase/supabase-js';
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import type { Cobranca } from './cobranca';
+import { PEDIDO_DA_PONTE } from './ponte';
 
 // Projeto Supabase compartilhado com o financeiro e o Achadinhos: o catálogo usa só as
 // tabelas e funções com prefixo `catalogo_`. A chave abaixo é pública (publishable):
@@ -8,7 +9,8 @@ export const URL_SUPABASE = 'https://sruvkpqzpjqeqkesqffq.supabase.co';
 export const CHAVE_PUBLICA = 'sb_publishable_oETMODMZSazY4tWIYmOWLw_aqT6zY9l';
 
 export const nuvem = createClient(URL_SUPABASE, CHAVE_PUBLICA, {
-  auth: { flowType: 'pkce', storageKey: 'np3d_catalogo_sessao' },
+  // Durante a ponte de login (ponte.ts) quem lê a volta do Google é o cliente da ponte.
+  auth: { flowType: 'pkce', storageKey: 'np3d_catalogo_sessao', detectSessionInUrl: !PEDIDO_DA_PONTE },
 });
 
 // Qual loja este site é (o repositório de dados dela monta o site com VITE_LOJA). A Nosso Projeto é 'catalogo'.
@@ -30,12 +32,20 @@ export type Membro = {
 export const lerSessao = async (): Promise<Session | null> => (await nuvem.auth.getSession()).data.session;
 
 // Volta para a mesma página do painel depois do Google (o endereço precisa estar liberado no Supabase).
-export async function entrarComGoogle() {
-  const { error } = await nuvem.auth.signInWithOAuth({
+export async function entrarComGoogle(cliente: SupabaseClient = nuvem) {
+  const { error } = await cliente.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } },
   });
   if (error) throw new Error('Não foi possível abrir o login do Google. Tente de novo.');
+}
+
+// Domínio próprio da loja, lido do banco (só o administrador grava). O dono lê a própria loja
+// depois de `entrarNaLoja`; o administrador lê todas. Ninguém mais lê: devolve undefined.
+export async function dominioDaLoja(loja: string, cliente: SupabaseClient): Promise<string | null | undefined> {
+  const { data, error } = await cliente.from('catalogo_lojas').select('dominio').eq('slug', loja).maybeSingle();
+  if (error) throw new Error('Não foi possível conferir o endereço da loja. Tente de novo.');
+  return data ? (data.dominio as string | null) : undefined;
 }
 
 export const sairDaConta = async () => { await nuvem.auth.signOut(); };
@@ -53,8 +63,8 @@ export async function criarNonce(): Promise<{ original: string; cifrado: string 
   return { original, cifrado };
 }
 
-export async function entrarComTokenDoGoogle(credencial: string, nonce: string) {
-  const { error } = await nuvem.auth.signInWithIdToken({ provider: 'google', token: credencial, nonce });
+export async function entrarComTokenDoGoogle(credencial: string, nonce: string, cliente: SupabaseClient = nuvem) {
+  const { error } = await cliente.auth.signInWithIdToken({ provider: 'google', token: credencial, nonce });
   if (error) throw new Error('O login com o Google não foi concluído. Tente de novo.');
 }
 
@@ -63,8 +73,8 @@ export type Entrada = { membro: Membro; pode: boolean; bloqueada?: boolean };
 
 // Na primeira entrada cria o pedido (fica pendente). Se o Gmail é o dono cadastrado de uma
 // loja, o banco já aprova e liga a conta à loja. `pode`: abre o painel desta loja.
-export async function entrarNaLoja(): Promise<Entrada> {
-  const { data, error } = await nuvem.rpc('catalogo_entrar', { loja: LOJA });
+export async function entrarNaLoja(loja = LOJA, cliente: SupabaseClient = nuvem): Promise<Entrada> {
+  const { data, error } = await cliente.rpc('catalogo_entrar', { loja });
   if (error || !data) throw new Error('Não foi possível conferir o seu acesso. Verifique a internet e tente de novo.');
   return data as Entrada;
 }
