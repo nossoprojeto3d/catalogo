@@ -1061,17 +1061,6 @@
           "maisVendido": 999,
           "esgotado": false,
           "codigo": "DEC-08"
-        },
-        {
-          "nome": "TESTE de segurança (apagar)",
-          "descricao": "",
-          "preco": "1,00",
-          "foto": "",
-          "cores": [],
-          "combos": {},
-          "maisVendido": null,
-          "esgotado": false,
-          "codigo": "DEC-11"
         }
       ]
     },
