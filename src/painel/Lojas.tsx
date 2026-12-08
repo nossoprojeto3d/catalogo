@@ -610,7 +610,7 @@ function Copiar({ texto }: { texto: string }) {
   );
 }
 
-const Valor = ({ texto }: { texto: string }) => <span className="whitespace-nowrap"><code className="rounded bg-superficie-2 px-1 text-texto">{texto}</code><Copiar texto={texto} /></span>;
+const Valor = ({ texto }: { texto: string }) => <span className="inline-flex max-w-full flex-wrap items-center gap-y-1"><code className="rounded bg-superficie-2 px-1 text-texto [overflow-wrap:anywhere]">{texto}</code><Copiar texto={texto} /></span>;
 
 function GuiaDoDns({ dominio }: { dominio: string }) {
   return (
@@ -629,7 +629,13 @@ function GuiaDoDns({ dominio }: { dominio: string }) {
               Clique em <b className="text-texto">Nova entrada</b> 4 vezes: tipo <b className="text-texto">A</b>, nome <b className="text-texto">vazio</b>, e em Dados um destes endereços por vez:
               <span className="mt-1.5 flex flex-col gap-1.5">{IPS_DO_GITHUB.map((ip) => <Valor key={ip} texto={ip} />)}</span>
             </li>
-            <li>Mais uma <b className="text-texto">Nova entrada</b>: tipo <b className="text-texto">CNAME</b>, nome <Valor texto="www" />, dados <Valor texto={ALVO_DO_WWW} /></li>
+            <li>
+              Mais uma <b className="text-texto">Nova entrada</b>: tipo <b className="text-texto">CNAME</b>.
+              <span className="mt-1.5 flex flex-col gap-1.5">
+                <span>Nome: <Valor texto="www" /></span>
+                <span>Dados: <Valor texto={ALVO_DO_WWW} /></span>
+              </span>
+            </li>
             <li>Clique em <b className="text-texto">Salvar alterações</b>. Costuma valer em minutos; às vezes leva algumas horas.</li>
           </ol>
         </div>
