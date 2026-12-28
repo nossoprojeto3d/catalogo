@@ -1,7 +1,7 @@
 import { ArrowLeft, Images, Package, Palette, Question, SignOut, Storefront } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { Botao, Logo } from '../components/Botoes';
+import { Botao, BotaoLink, IconeWhats, Logo } from '../components/Botoes';
 import { normalizar } from '../lib/catalogo';
 import { definirLoja, nomeDoDestino, type Banner, type Loja } from '../lib/loja';
 import { aplicarBanner, aplicarLoja, descreverBanner, mesmaLoja, mesmoBanner, moverBanner, removerBanner, renomearCategorias } from './banners';
@@ -14,11 +14,12 @@ import { tipoDaImagem } from '../demo';
 import { imagemDemo } from '../demo';
 import { AvisoPedidos, Sino, TelaCadastros, useCadastros } from './Cadastros';
 import { BotaoLojas, TelaLojas } from './Lojas';
-import { primeiroNome } from './nuvem';
+import { AlertaDeErros, AvisoDeFalha, BotaoErros, TelaErros, useErros } from './Erros';
+import { avisarErro, LOJA, primeiroNome } from './nuvem';
 import { descreverAparelho, linkDeAjuda } from './ajuda';
 import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
-import { definirAdmin, ErroPainel, gravar, lerDados, RAMO, type Dados } from './github';
+import { comoFalha, definirAdmin, ErroPainel, FalhaDoServidor, gravar, lerDados, RAMO, type Dados } from './github';
 import { FILTROS_INICIAIS, Lista, type FiltrosLista } from './Lista';
 import { acharPeca, aplicarPeca, descreverMudanca, ehPecaDeExemplo, gerarCodigo, mesmaPeca, removerPeca, tirarExemplos, type Localizada } from './pecas';
 
@@ -30,7 +31,7 @@ const MSG_MARCA_MUDOU = 'Outra pessoa alterou a identidade agora há pouco. Reca
 const MUDOU = [MSG_PECA_MUDOU, MSG_BANNER_MUDOU, MSG_LOJA_MUDOU, MSG_MARCA_MUDOU];
 
 type Aba = 'pecas' | 'banners' | 'loja' | 'identidade';
-type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null } | { tipo: 'cadastros' } | { tipo: 'lojas' };
+type Tela = { tipo: 'lista' } | { tipo: 'ficha'; codigo: string | null } | { tipo: 'banner'; id: string | null } | { tipo: 'cadastros' } | { tipo: 'lojas' } | { tipo: 'erros' };
 
 const ABAS: { valor: Aba; nome: string; icone: React.ReactNode }[] = [
   { valor: 'pecas', nome: 'Peças', icone: <Package size={18} /> },
@@ -59,7 +60,17 @@ export function Painel({ conta }: { conta?: Conta }) {
   // Descartar: recria a tela em edição a partir do último salvo (muda a `key`).
   const [rodada, setRodada] = useState(0);
   const descartar = useCallback(() => { alterado.current = false; setRodada((r) => r + 1); }, []);
-  const cadastros = useCadastros(!!conta?.membro.admin);
+  const admin = !!conta?.membro.admin;
+  const cadastros = useCadastros(admin);
+  const erros = useErros(admin);
+  // Falha do servidor para o dono da loja: avisa o administrador e mostra o WhatsApp.
+  const [falhaDoDono, setFalhaDoDono] = useState<{ avisado: boolean } | null>(null);
+  const telaAtualRef = useRef('');
+  const registrarFalha = useCallback((falha: unknown, mostrar: boolean) => {
+    if (!(falha instanceof FalhaDoServidor) || admin) return;
+    if (mostrar) setFalhaDoDono({ avisado: false });
+    if (conta) void avisarErro(falha.motivo, falha.status, telaAtualRef.current, descreverAparelho(navigator.userAgent)).then((avisado) => setFalhaDoDono((f) => f && { avisado }));
+  }, [admin, conta]);
 
   // Regras de combos e brindes da ficha seguem a loja do arquivo aberto.
   useEffect(() => { if (dados) definirLoja(dados.arquivo.loja); }, [dados]);
@@ -94,15 +105,18 @@ export function Painel({ conta }: { conta?: Conta }) {
       // Loja recém-criada (logo e cores ainda as do modelo): começa pela Identidade, para o dono pôr a marca dele.
       if (!jaAbriu.current && marcaDoModelo(lidos.arquivo.marca)) setAba('identidade');
       jaAbriu.current = true;
-    } catch (falha) {
-      if (!tratarAcesso(falha)) setErroCarga(falha instanceof Error ? falha.message : 'Não foi possível abrir o catálogo.');
+    } catch (bruta) {
+      const falha = comoFalha(bruta);
+      if (tratarAcesso(falha)) return;
+      setErroCarga(falha.message);
+      registrarFalha(falha, false);
     } finally {
       setAtualizando(false);
     }
-  }, [tratarAcesso]);
+  }, [tratarAcesso, registrarFalha]);
 
   // Antes de carregar: a mensagem de falha depende de quem está usando.
-  useEffect(() => { definirAdmin(!!conta?.membro.admin); }, [conta]);
+  useEffect(() => { definirAdmin(admin); }, [admin]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   // Sai da conta Google; a entrada volta a pedir o login.
@@ -134,8 +148,8 @@ export function Painel({ conta }: { conta?: Conta }) {
   };
   const abrir = (codigo: string | null) => abrirTela({ tipo: 'ficha', codigo });
   const abrirBanner = (id: string | null) => abrirTela({ tipo: 'banner', id });
-  // Telas do administrador (Cadastros e Lojas): abrem por cima da lista, de qualquer tela.
-  const abrirTelaAdmin = (tipo: 'cadastros' | 'lojas') => {
+  // Telas do administrador (Cadastros, Lojas e Erros): abrem por cima da lista, de qualquer tela.
+  const abrirTelaAdmin = (tipo: 'cadastros' | 'lojas' | 'erros') => {
     if (tela.tipo === tipo) return false;
     if (tela.tipo !== 'lista' && alterado.current && !confirm('Sair sem salvar as alterações?')) return false;
     if (tela.tipo === 'lista') abrirTela({ tipo });
@@ -143,6 +157,7 @@ export function Painel({ conta }: { conta?: Conta }) {
     return true;
   };
   const abrirCadastros = () => { if (abrirTelaAdmin('cadastros')) void cadastros.recarregar(); };
+  const abrirErros = () => { if (abrirTelaAdmin('erros')) void erros.recarregar(); };
 
   useEffect(() => {
     if (tela.tipo === 'lista') scrollTo(0, rolagemDaLista.current);
@@ -173,10 +188,12 @@ export function Painel({ conta }: { conta?: Conta }) {
         if (mudou) throw new ErroPainel('conflito', mudou);
         setDados(await operacao(atual));
         return;
-      } catch (falha) {
-        const corrida = falha instanceof ErroPainel && falha.tipo === 'conflito' && !MUDOU.includes(falha.message);
+      } catch (bruta) {
+        const falha = comoFalha(bruta);
+        const corrida = falha.tipo === 'conflito' && !MUDOU.includes(falha.message);
         if (corrida && tentativa < 2) continue;
         if (tratarAcesso(falha)) return;
+        registrarFalha(falha, true);
         throw falha;
       }
     }
@@ -339,8 +356,9 @@ export function Painel({ conta }: { conta?: Conta }) {
     void carregar();
   };
 
-  const sino = conta?.membro.admin ? (
+  const sino = admin ? (
     <>
+      <BotaoErros abertos={erros.abertos.length} abrir={abrirErros} />
       <BotaoLojas abrir={() => abrirTelaAdmin('lojas')} />
       <Sino pendentes={cadastros.pendentes.length} abrir={abrirCadastros} />
     </>
@@ -355,13 +373,16 @@ export function Painel({ conta }: { conta?: Conta }) {
     : tela.tipo === 'banner'
       ? (bannerEmEdicao ? `Banners › editando "${bannerEmEdicao.titulo || 'sem título'}"` : 'Banners › novo banner')
       : ABAS.find((a) => a.valor === aba)?.nome ?? aba;
-  const ajuda = conta?.membro.admin ? undefined : linkDeAjuda({
-    loja: dados ? completarMarca(dados.arquivo.marca).nome : '',
+  useEffect(() => { telaAtualRef.current = telaAtual; });
+  const contexto = {
+    loja: dados ? completarMarca(dados.arquivo.marca).nome : LOJA,
     endereco: `${location.origin}${import.meta.env.BASE_URL}`,
     conta: conta ? `${conta.membro.nome || primeiroNome(conta.membro)}` : 'Demonstração',
     tela: telaAtual,
     aparelho: descreverAparelho(navigator.userAgent),
-  });
+  };
+  const ajuda = admin ? undefined : linkDeAjuda(contexto);
+  const ajudaNaFalha = (problema: string) => linkDeAjuda({ ...contexto, problema });
 
   return (
     <Moldura
@@ -370,7 +391,11 @@ export function Painel({ conta }: { conta?: Conta }) {
       sino={sino}
       ajuda={ajuda}
       logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
-      {tela.tipo === 'cadastros' ? (
+      {falhaDoDono && <AvisoDeFalha whatsapp={ajudaNaFalha('não consegui salvar no painel')} avisado={falhaDoDono.avisado} fechar={() => setFalhaDoDono(null)} />}
+      {admin && ['lista', 'cadastros', 'lojas'].includes(tela.tipo) && <AlertaDeErros erros={erros} verTodos={abrirErros} />}
+      {tela.tipo === 'erros' ? (
+        <TelaErros erros={erros} voltar={fecharFicha} />
+      ) : tela.tipo === 'cadastros' ? (
         <TelaCadastros cadastros={cadastros} voltar={fecharFicha} />
       ) : tela.tipo === 'lojas' ? (
         <TelaLojas voltar={fecharFicha} />
@@ -378,6 +403,7 @@ export function Painel({ conta }: { conta?: Conta }) {
         <main className="mx-auto max-w-md px-4 py-12 text-center">
           <p role="alert" className="text-[15px] text-suave">{erroCarga}</p>
           <Botao className="mt-5" onClick={() => void carregar()}>Tentar de novo</Botao>
+          {!admin && <BotaoLink tom="contorno" className="mt-2 sm:ml-2" icone={<IconeWhats />} href={ajudaNaFalha('não consegui abrir o painel')} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</BotaoLink>}
         </main>
       ) : !dados ? (
         <p role="status" className="py-16 text-center text-[15px] text-suave">Abrindo o catálogo...</p>

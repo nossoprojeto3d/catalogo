@@ -4,9 +4,9 @@
 // mensagem pede o print.
 export const WHATSAPP_ASSISTENCIA = '5562993152843';
 
-export type Contexto = { loja: string; endereco: string; conta: string; tela: string; aparelho: string };
+export type Contexto = { loja: string; endereco: string; conta: string; tela: string; aparelho: string; problema?: string };
 
-export function mensagemDeAjuda({ loja, endereco, conta, tela, aparelho }: Contexto): string {
+export function mensagemDeAjuda({ loja, endereco, conta, tela, aparelho, problema }: Contexto): string {
   return [
     'Olá! Preciso de ajuda com o painel do catálogo.',
     '',
@@ -15,8 +15,7 @@ export function mensagemDeAjuda({ loja, endereco, conta, tela, aparelho }: Conte
     `Tela: ${tela}`,
     `Aparelho: ${aparelho}`,
     '',
-    'O que aconteceu:',
-    '(escreva aqui; se puder, mande um print da tela junto)',
+    ...(problema ? [`O que aconteceu: ${problema}`] : ['O que aconteceu:', '(escreva aqui; se puder, mande um print da tela junto)']),
   ].join('\n');
 }
 

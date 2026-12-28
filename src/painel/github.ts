@@ -1,7 +1,7 @@
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
 import { CHAVE_PUBLICA, LOJA, lerSessao, URL_SUPABASE } from './nuvem';
 import { ehLocal } from './local';
-import { mensagemDaFalha } from './erros';
+import { mensagemDaFalha, motivoDaFalha, type Motivo } from './erros';
 
 const API = 'https://api.github.com/repos/nossoprojeto3d/catalogo';
 const ARQUIVO = 'public/catalogo.json';
@@ -11,7 +11,7 @@ const PASTA_FOTOS = 'public/imagens';
 // Máquina local grava na branch teste, que não publica (ver ehLocal).
 export const RAMO = ehLocal(location.hostname) ? 'teste' : 'main';
 
-export type TipoDeErro = 'acesso' | 'conflito' | 'rede' | 'outro';
+export type TipoDeErro = 'acesso' | 'conflito' | 'rede' | 'servidor';
 
 export class ErroPainel extends Error {
   tipo: TipoDeErro;
@@ -24,6 +24,24 @@ export class ErroPainel extends Error {
 // Quem está usando o painel: só o administrador vê o motivo técnico das falhas (erros.ts).
 let admin = false;
 export const definirAdmin = (sim: boolean) => { admin = sim; };
+
+// Falha que não é culpa de quem usa: vai para a tela Erros do administrador.
+export class FalhaDoServidor extends ErroPainel {
+  motivo: Motivo;
+  status: number;
+  constructor(motivo: Motivo, status = 0) {
+    super('servidor', mensagemDaFalha(motivo, status, admin));
+    this.motivo = motivo;
+    this.status = status;
+  }
+}
+
+// Erro do próprio código (nunca previsto): vira falha do servidor, para o texto cru não chegar ao dono.
+export const comoFalha = (falha: unknown) => {
+  if (falha instanceof ErroPainel) return falha;
+  console.error(falha);
+  return new FalhaDoServidor('inesperado');
+};
 
 // Fora da demonstração, o painel não tem chave do GitHub: as chamadas passam pela função
 // catalogo-github do Supabase, que guarda a chave e confere se a conta Google está aprovada.
@@ -43,7 +61,7 @@ async function chamar<T>(caminho: string, opcoes?: { metodo?: string; corpo?: un
 }
 
 class ErroTemporario extends Error {
-  erro = new ErroPainel('rede', 'O servidor do painel falhou por um instante. Tente de novo.');
+  erro = new FalhaDoServidor('temporario', 503);
 }
 
 async function chamarUmaVez<T>(caminho: string, opcoes?: { metodo?: string; corpo?: unknown }): Promise<T> {
@@ -68,15 +86,17 @@ async function chamarUmaVez<T>(caminho: string, opcoes?: { metodo?: string; corp
     throw new ErroPainel('rede', 'Sem conexão com a internet. Confira a rede e tente de novo.');
   }
   if (resposta.ok) return resposta.json() as Promise<T>;
+  // Código da própria função quando é ela que recusa (ver supabase/functions/catalogo-github).
+  const painel: unknown = await resposta.json().then((j) => j?.painel).catch(() => null);
   if (resposta.status === 401) throw new ErroPainel('acesso', 'O seu acesso ao painel foi retirado ou a sessão terminou. Entre de novo.');
   if (resposta.status === 403) {
-    const motivo = await resposta.json().then((j) => j?.painel).catch(() => null);
-    if (motivo === 'bloqueada') throw new ErroPainel('acesso', 'Esta loja foi bloqueada. Para liberar, fale com a Nosso Projeto 3D.');
+    if (painel === 'arquivo' || painel === 'caminho') throw new FalhaDoServidor('arquivo', 403);
+    if (painel === 'bloqueada') throw new ErroPainel('acesso', 'Esta loja foi bloqueada. Para liberar, fale com a Nosso Projeto 3D.');
     throw new ErroPainel('acesso', 'Esta conta não tem acesso a esta loja.');
   }
-  if (resposta.status === 503 && (await resposta.clone().json().then((j) => j?.painel).catch(() => null)) === 'temporario') throw new ErroTemporario();
+  if (painel === 'temporario') throw new ErroTemporario();
   if (resposta.status === 409 || resposta.status === 422) throw new ErroPainel('conflito', 'O catálogo mudou enquanto você salvava. Toque em Salvar de novo.');
-  throw new ErroPainel('outro', mensagemDaFalha(resposta.status, RAMO, admin));
+  throw new FalhaDoServidor(motivoDaFalha(resposta.status, painel), resposta.status);
 }
 
 function deBase64(base64: string) {
