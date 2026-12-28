@@ -1,12 +1,11 @@
 // E-mail para o administrador quando uma loja tem erro no painel. O painel do dono registra o erro
 // (catalogo_avisar_erro) e chama esta função, que não recebe nada: ela lê do banco os erros de quem
-// chamou que ainda não viraram e-mail. Envio pelo Bird, com o segredo BIRD_API_KEY.
+// chamou que ainda não viraram e-mail. Envio pelo Brevo (o mesmo da Malha), com o segredo BREVO_KEY.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { montarEmail } from './email.ts';
 
-// Remetente compartilhado do Bird: só entrega a membros da conta e até 50 por dia. Para trocar por
-// um endereço próprio, verificar o domínio no Bird e mudar aqui.
-const REMETENTE = { email: 'onboarding@messagebird.dev', name: 'Painel do Catálogo' };
+// Remetente já verificado na conta Brevo da Malha.
+const REMETENTE = { email: 'arquivos@malha.nossoprojeto3d.com.br', name: 'Painel do Catálogo' };
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -25,9 +24,9 @@ Deno.serve(async (req) => {
   const { data: usuario } = await banco.auth.getUser(jwt);
   if (!usuario?.user) return responder({ erro: 'acesso' }, 401);
 
-  const chave = Deno.env.get('BIRD_API_KEY');
+  const chave = Deno.env.get('BREVO_KEY');
   if (!chave) {
-    console.error('BIRD_API_KEY não configurada: o erro ficou só no painel');
+    console.error('BREVO_KEY não configurada: o erro ficou só no painel');
     return responder({ enviados: 0 });
   }
 
@@ -44,7 +43,6 @@ Deno.serve(async (req) => {
 
   const { data: admins } = await banco.from('catalogo_membros').select('email').eq('admin', true).eq('situacao', 'aprovado');
   const para = (admins ?? []).map((a) => a.email);
-  const servidor = `https://${chave.startsWith('bk_eu1_') ? 'eu1' : 'us1'}.platform.bird.com/v1/email/messages`;
 
   let enviados = 0;
   for (const e of erros) {
@@ -52,10 +50,11 @@ Deno.serve(async (req) => {
     if (!recusa) {
       try {
         const loja = e.loja as unknown as { nome: string; dominio: string | null };
-        const r = await fetch(servidor, {
+        const { subject, text } = montarEmail(e, loja);
+        const r = await fetch('https://api.brevo.com/v3/smtp/email', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${chave}`, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ from: REMETENTE, to: para, category: 'transactional', track_opens: false, track_clicks: false, ...montarEmail(e, loja) }),
+          headers: { 'api-key': chave, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sender: REMETENTE, to: para.map((email) => ({ email })), subject, textContent: text }),
         });
         if (!r.ok) recusa = `${r.status} ${(await r.text()).slice(0, 300)}`;
       } catch (falha) {
