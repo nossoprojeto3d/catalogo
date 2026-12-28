@@ -694,14 +694,14 @@
         },
         {
           "nome": "Óculos Harry Potter",
-          "codigo": "HP-02",
           "descricao": "Peça decorativa temática.",
-          "preco": "9,99",
+          "preco": "15,99",
           "foto": "",
           "cores": [],
           "combos": {},
           "maisVendido": null,
-          "esgotado": false
+          "esgotado": false,
+          "codigo": "HP-02"
         },
         {
           "nome": "Pomo de Ouro c/ Suporte",
