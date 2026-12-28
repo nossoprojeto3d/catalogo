@@ -1,10 +1,23 @@
-// Falha do servidor ou do GitHub: só o administrador vê o motivo técnico. O dono da loja não
-// tem o que fazer com ele, então recebe um texto simples que leva ao botão Ajuda.
-export const FALHA_PARA_O_DONO = 'Não foi possível concluir agora. Tente de novo em alguns minutos. Se continuar, toque em Ajuda, no topo.';
+import { explicar, MOTIVOS, type Motivo } from '../../supabase/functions/catalogo-erros/motivos';
 
-export function mensagemDaFalha(status: number, ramo: string, admin: boolean): string {
+export { explicar, MOTIVOS, type Motivo };
+
+// Falhas do painel que não são culpa de quem está usando. O dono da loja recebe um texto simples e o
+// WhatsApp da Nosso Projeto 3D; o motivo técnico vai para o administrador (tela Erros).
+
+export const FALHA_PARA_O_DONO = 'Não foi possível concluir agora. Fale com a gente no WhatsApp pelo botão Ajuda, no topo.';
+
+// `painel` é o código que a função catalogo-github devolve quando é ela que recusa.
+export function motivoDaFalha(status: number, painel?: unknown): Motivo {
+  if (painel === 'chave' || painel === 'sem-chave' || painel === 'temporario') return painel;
+  if (painel === 'arquivo' || painel === 'caminho') return 'arquivo';
+  if (status === 404) return 'catalogo';
+  if (status === 502 || status === 503 || status === 504) return 'servidor';
+  return 'github';
+}
+
+export function mensagemDaFalha(motivo: Motivo, status: number, admin: boolean): string {
   if (!admin) return FALHA_PARA_O_DONO;
-  if (status === 502 || status === 503) return 'O GitHub recusou a chave do painel: ela venceu, não foi configurada ou não tem permissão para gravar nesta loja.';
-  if (status === 404) return `Não encontrei o catálogo na versão ${ramo} do GitHub.`;
-  return `O GitHub não respondeu como esperado (${status}). Tente de novo em instantes.`;
+  const { titulo, fazer } = explicar(motivo);
+  return `${titulo}${status ? ` (${status})` : ''}. ${fazer}`;
 }

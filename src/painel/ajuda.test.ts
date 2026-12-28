@@ -10,6 +10,11 @@ describe('ajuda do painel', () => {
     expect(m).toContain('Tela: Banners › editando "Natal"');
     expect(m).toContain('print da tela');
   });
+  it('já conta o problema quando o painel falhou', () => {
+    const m = mensagemDeAjuda({ ...c, problema: 'não consegui salvar' });
+    expect(m).toContain('O que aconteceu: não consegui salvar');
+    expect(m).not.toContain('escreva aqui');
+  });
   it('vai sempre para o WhatsApp da Nosso Projeto 3D', () => {
     expect(linkDeAjuda(c)).toMatch(/^https:\/\/wa\.me\/5562993152843\?text=/);
   });

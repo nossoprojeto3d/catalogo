@@ -1,5 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import type { Cobranca } from './cobranca';
+import type { Motivo } from './erros';
 import { PEDIDO_DA_PONTE } from './ponte';
 
 // Projeto Supabase compartilhado com o financeiro e o Achadinhos: o catálogo usa só as
@@ -155,4 +156,39 @@ export async function listarCobrancas(): Promise<Cobranca[]> {
 export async function salvarCobranca(c: Cobranca): Promise<void> {
   const { error } = await nuvem.from('catalogo_cobrancas').upsert({ ...c, atualizado_em: new Date().toISOString() });
   if (error) throw new Error('Não foi possível salvar a cobrança. Tente de novo.');
+}
+
+/* ---------- erros das lojas ---------- */
+
+export type ErroDaLoja = {
+  id: number; slug: string; nome: string; motivo: Motivo; status: number; tela: string; aparelho: string;
+  vezes: number; criado_em: string; ultimo_em: string; resolvido_em: string | null;
+  loja: { nome: string; dominio: string | null } | null;
+};
+
+// O dono da loja registra a falha (o banco só aceita na loja dele). Devolve se o aviso chegou.
+export async function avisarErro(motivo: Motivo, status: number, tela: string, aparelho: string): Promise<boolean> {
+  try {
+    const { data, error } = await nuvem.rpc('catalogo_avisar_erro', { p_loja: LOJA, p_motivo: motivo, p_status: status, p_tela: tela, p_aparelho: aparelho });
+    if (error || data !== true) return false;
+    // O e-mail para o administrador sai pela função; se falhar, o erro já está no painel dele.
+    void nuvem.functions.invoke('catalogo-erros').catch(() => undefined);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Só o administrador lê e resolve (regra do banco).
+export async function listarErros(): Promise<ErroDaLoja[]> {
+  const { data, error } = await nuvem.from('catalogo_erros').select('*, loja:catalogo_lojas(nome, dominio)').order('ultimo_em', { ascending: false }).limit(100);
+  if (error) throw new Error('Não foi possível carregar os erros das lojas.');
+  return data as ErroDaLoja[];
+}
+
+export async function resolverErro(id: number): Promise<string> {
+  const resolvido_em = new Date().toISOString();
+  const { data, error } = await nuvem.from('catalogo_erros').update({ resolvido_em }).eq('id', id).select('id');
+  if (error || !data?.length) throw new Error('Não foi possível marcar como resolvido. Tente de novo.');
+  return resolvido_em;
 }

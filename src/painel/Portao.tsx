@@ -1,7 +1,8 @@
 import { ArrowLeft, ArrowsClockwise, HourglassMedium, SignOut } from '@phosphor-icons/react';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { Camadas, Logo } from '../components/Botoes';
+import { BotaoLink, Camadas, IconeWhats, Logo } from '../components/Botoes';
 import { aplicarMarca, aplicarMarcaLembrada, completarMarca, marca } from '../lib/marca';
+import { descreverAparelho, linkDeAjuda } from './ajuda';
 import { Painel } from './Painel';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { criarNonce, CHAVE_PUBLICA, dominioDaLoja, entrarComGoogle, entrarComTokenDoGoogle, entrarNaLoja, ID_CLIENTE_GOOGLE, lerSessao, LOJA, nuvem, primeiroNome, sairDaConta, URL_SUPABASE, type Entrada, type Membro } from './nuvem';
@@ -91,6 +92,7 @@ function PortaoDaLoja() {
           <h1 className="titulo text-[26px]">Sem conexão</h1>
           <p role="alert" className="mt-2 text-[15px] leading-relaxed text-suave">{estado.mensagem}</p>
           <BotaoGrande onClick={() => void conferir()} icone={<ArrowsClockwise size={20} />}>Tentar de novo</BotaoGrande>
+          <FalarConosco tela="Login" problema="não consegui entrar no painel" />
           <BotaoSair sair={sair} />
         </>
       )}
@@ -132,6 +134,14 @@ function BotaoGrande({ icone, children, ...props }: React.ComponentProps<'button
       <span>{children}</span>
     </button>
   );
+}
+
+// Falhou antes de abrir o painel (ainda não há Ajuda no topo): o WhatsApp da Nosso Projeto 3D fica aqui.
+function FalarConosco({ tela, problema }: { tela: string; problema?: string }) {
+  const { loja, de } = PEDIDO_DA_PONTE ?? { loja: LOJA, de: '' };
+  const endereco = de ? `https://${de}/` : `https://nossoprojeto3d.com.br/${loja}/`;
+  const link = linkDeAjuda({ loja, endereco, conta: 'não entrou', tela, aparelho: descreverAparelho(navigator.userAgent), problema });
+  return <BotaoLink tom="contorno" className="mt-3 w-full" icone={<IconeWhats />} href={link} target="_blank" rel="noopener noreferrer">Falar no WhatsApp</BotaoLink>;
 }
 
 function BotaoSair({ sair }: { sair: () => Promise<void> }) {
@@ -252,6 +262,7 @@ function Entrar({ erro, falhar, entrou, cliente }: { erro?: string; falhar: (err
       {/* Domínio próprio: o login acontece em nossoprojeto3d.com.br e volta para cá (ponte.ts). */}
       {usaPonte() && !cliente ? <BotaoPonte /> : <BotaoDoGoogle falhar={falhar} entrou={entrou} cliente={cliente} />}
       {erro && <p role="alert" className="mt-3 text-[15px] font-medium text-red-700">{erro}</p>}
+      {erro && <FalarConosco tela="Login" problema="não consegui entrar no painel" />}
       <p className="mt-5 text-[14px] leading-relaxed text-suave">Primeira vez? O seu pedido vai para aprovação do dono da loja.</p>
     </>
   );
@@ -265,6 +276,7 @@ function Aguardando({ membro, outraLoja, bloqueada, conferir, sair }: { membro: 
         <h1 className="titulo mt-2 text-[26px]">Loja bloqueada</h1>
         <p className="mt-2 text-[15px] leading-relaxed text-suave">O painel e o catálogo desta loja estão bloqueados. Para liberar, fale com a Nosso Projeto 3D. Assim que for liberado, é só entrar de novo.</p>
         <BotaoGrande onClick={conferir} icone={<ArrowsClockwise size={20} />}>Já foi liberado</BotaoGrande>
+        <FalarConosco tela="Loja bloqueada" />
         <BotaoSair sair={sair} />
       </>
     );
@@ -365,6 +377,7 @@ function PortaoDaPonte({ pedido }: { pedido: Pedido }) {
           <h1 className="titulo text-[26px]">Sem conexão</h1>
           <p role="alert" className="mt-2 text-[15px] leading-relaxed text-suave">{estado.mensagem}</p>
           <BotaoGrande onClick={() => void seguir()} icone={<ArrowsClockwise size={20} />}>Tentar de novo</BotaoGrande>
+          <FalarConosco tela="Login" problema="não consegui entrar no painel" />
           <BotaoSair sair={sair} />
         </>
       )}

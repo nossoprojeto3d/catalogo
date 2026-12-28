@@ -50,7 +50,7 @@ function Avatar({ m, tamanho = 'size-11' }: { m: Membro; tamanho?: string }) {
   return <span aria-hidden className={`${tamanho} grid shrink-0 place-items-center rounded-full bg-acento text-[17px] font-bold text-sobre-acento`}>{primeiroNome(m).charAt(0).toUpperCase()}</span>;
 }
 
-function haQuanto(data: string): string {
+export function haQuanto(data: string): string {
   const minutos = Math.max(0, Math.round((Date.now() - new Date(data).getTime()) / 60000));
   if (minutos < 1) return 'agora';
   if (minutos < 60) return `há ${minutos} min`;
