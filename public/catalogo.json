@@ -683,14 +683,14 @@
         },
         {
           "nome": "Marcador de Pagina Harry Potter",
-          "codigo": "HP-06",
           "descricao": "Kit com 4",
-          "preco": "14,99",
+          "preco": "14,90",
           "foto": "",
           "cores": [],
           "combos": {},
           "maisVendido": null,
-          "esgotado": false
+          "esgotado": false,
+          "codigo": "HP-06"
         },
         {
           "nome": "Óculos Harry Potter",
