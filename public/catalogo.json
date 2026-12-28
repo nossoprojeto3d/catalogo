@@ -727,14 +727,14 @@
         },
         {
           "nome": "Vassoura Harry Potter",
-          "codigo": "HP-03",
           "descricao": "Peça decorativa temática.",
-          "preco": "49,99",
+          "preco": "69,99",
           "foto": "",
           "cores": [],
           "combos": {},
           "maisVendido": null,
-          "esgotado": false
+          "esgotado": false,
+          "codigo": "HP-03"
         }
       ]
     },
