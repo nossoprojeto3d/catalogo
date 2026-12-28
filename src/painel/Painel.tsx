@@ -18,7 +18,7 @@ import { primeiroNome } from './nuvem';
 import { descreverAparelho, linkDeAjuda } from './ajuda';
 import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
-import { ErroPainel, gravar, lerDados, RAMO, type Dados } from './github';
+import { definirAdmin, ErroPainel, gravar, lerDados, RAMO, type Dados } from './github';
 import { FILTROS_INICIAIS, Lista, type FiltrosLista } from './Lista';
 import { acharPeca, aplicarPeca, descreverMudanca, ehPecaDeExemplo, gerarCodigo, mesmaPeca, removerPeca, tirarExemplos, type Localizada } from './pecas';
 
@@ -101,6 +101,8 @@ export function Painel({ conta }: { conta?: Conta }) {
     }
   }, [tratarAcesso]);
 
+  // Antes de carregar: a mensagem de falha depende de quem está usando.
+  useEffect(() => { definirAdmin(!!conta?.membro.admin); }, [conta]);
   useEffect(() => { void carregar(); }, [carregar]);
 
   // Sai da conta Google; a entrada volta a pedir o login.

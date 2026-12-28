@@ -1,6 +1,7 @@
 import { normalizar, type ArquivoCatalogo } from '../lib/catalogo';
 import { CHAVE_PUBLICA, LOJA, lerSessao, URL_SUPABASE } from './nuvem';
 import { ehLocal } from './local';
+import { mensagemDaFalha } from './erros';
 
 const API = 'https://api.github.com/repos/nossoprojeto3d/catalogo';
 const ARQUIVO = 'public/catalogo.json';
@@ -19,6 +20,10 @@ export class ErroPainel extends Error {
     this.tipo = tipo;
   }
 }
+
+// Quem está usando o painel: só o administrador vê o motivo técnico das falhas (erros.ts).
+let admin = false;
+export const definirAdmin = (sim: boolean) => { admin = sim; };
 
 // Fora da demonstração, o painel não tem chave do GitHub: as chamadas passam pela função
 // catalogo-github do Supabase, que guarda a chave e confere se a conta Google está aprovada.
@@ -70,10 +75,8 @@ async function chamarUmaVez<T>(caminho: string, opcoes?: { metodo?: string; corp
     throw new ErroPainel('acesso', 'Esta conta não tem acesso a esta loja.');
   }
   if (resposta.status === 503 && (await resposta.clone().json().then((j) => j?.painel).catch(() => null)) === 'temporario') throw new ErroTemporario();
-  if (resposta.status === 502 || resposta.status === 503) throw new ErroPainel('outro', 'A chave do GitHub do painel venceu ou não foi configurada. Avise o administrador.');
-  if (resposta.status === 404) throw new ErroPainel('outro', `Não encontrei o catálogo na versão ${RAMO} do GitHub.`);
   if (resposta.status === 409 || resposta.status === 422) throw new ErroPainel('conflito', 'O catálogo mudou enquanto você salvava. Toque em Salvar de novo.');
-  throw new ErroPainel('outro', `O GitHub não respondeu como esperado (${resposta.status}). Tente de novo em instantes.`);
+  throw new ErroPainel('outro', mensagemDaFalha(resposta.status, RAMO, admin));
 }
 
 function deBase64(base64: string) {
