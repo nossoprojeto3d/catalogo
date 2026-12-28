@@ -6,6 +6,17 @@ Todo push na `main` vai pro ar pelo GitHub Action `.github/workflows/publicar.ym
 No ar: versão 4 (React + Vite + Tailwind v4), publicada em 05/11/2026 e aprovada como oficial em 08/11/2026 (tag `v4.0.0`).
 Desenvolvimento direto na `main` (decisão do usuário em 08/11/2026; a branch `v4` foi apagada). O painel também grava na `main`: antes de mexer, `git pull --ff-only`. Push na `main` publica, então só com aprovação do usuário.
 
+## Em andamento (28/12/2026): central de erros das lojas
+
+Apagar esta seção quando tudo abaixo estiver feito. O código está na branch `claude/central-de-erros` (PR #2), pronto e testado em simulação, **ainda fora do ar**. O que a central faz está em "Falhas do painel", "Central de erros" e "E-mail de erro", mais abaixo.
+
+- Já aplicado no Supabase (não repetir): a migração `supabase/migrations/20261228_catalogo_erros.sql` (tabela `catalogo_erros` e função `catalogo_avisar_erro`) e a Edge Function `catalogo-erros`, com verify_jwt desligado porque confere a sessão por conta própria. Ninguém chama as duas até o PR ir para a `main`.
+- Falta o ok do Junior para publicar (juntar o PR #2 na `main`). Foi perguntado e ele ainda não respondeu.
+- Depois de publicar: rodar a rotina `publicar.yml` do repositório `nossoprojeto3d/malucca-3d` (workflow_dispatch), para a Malucca receber o código sem esperar a conferência automática, que na prática leva de 5 a 9 horas.
+- Falta o Junior criar uma chave nova no Brevo, na mesma conta da Malha (sem apagar a que existe), e salvar no Supabase, em Edge Functions > Secrets, como `BREVO_KEY`. A chave não passa pelo chat. Sem ela, o alerta no painel e o WhatsApp do dono funcionam; só o e-mail não sai.
+- Ainda não testado: o envio real pelo Brevo e o caminho completo no site publicado (erro de uma loja até o alerta e o e-mail). O teste de e-mail de 28/12 saiu pelo Bird, que foi descartado: o padrão dos projetos é o Brevo.
+- Resolvido em 28/12: o erro que o dono da Malucca via ao salvar era a chave `GITHUB_TOKEN` sem acesso ao repositório da loja. O Junior liberou todos os repositórios e um salvamento de teste funcionou.
+
 ## Versões e backups
 
 - `backup-v3-20261105`: branch com a versão 3 como estava no ar. Não apagar sem o usuário pedir. Para voltar, reverter os commits na `main` sem `push --force`, combinando antes: ela lê a planilha, então não mostra o que foi alterado no painel.
