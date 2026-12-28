@@ -21,6 +21,12 @@ export function mensagemDeAjuda({ loja, endereco, conta, tela, aparelho, problem
 
 export const linkDeAjuda = (c: Contexto) => `https://wa.me/${WHATSAPP_ASSISTENCIA}?text=${encodeURIComponent(mensagemDeAjuda(c))}`;
 
+// Botão da faixa de vencimento: o dono fala com a Nosso Projeto 3D para pagar.
+export function linkDaMensalidade(loja: string, detalhe: string): string {
+  const texto = `Olá! Quero pagar a mensalidade do catálogo da loja ${loja} (${detalhe}).`;
+  return `https://wa.me/${WHATSAPP_ASSISTENCIA}?text=${encodeURIComponent(texto)}`;
+}
+
 // "iPhone, Safari" / "Android, Chrome" / "Mac, Chrome"...
 export function descreverAparelho(ua: string): string {
   const sistema = /iPhone/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Macintosh/.test(ua) ? 'Mac' : /Windows/.test(ua) ? 'Windows' : 'Outro';

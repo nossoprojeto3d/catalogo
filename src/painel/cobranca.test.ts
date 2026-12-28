@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { avisosDaCobranca, cobrancaVazia, dataCurta, diasAte, lerValor, mesSeguinte } from './cobranca';
+import { avisoDaMensalidade, avisosDaCobranca, cobrancaVazia, dataCurta, diasAte, lerValor, mesSeguinte, valorEmReais } from './cobranca';
 
 const hoje = '2026-12-01';
 const base = { ...cobrancaVazia('lucca'), valor: 49.9 };
@@ -50,5 +50,22 @@ describe('lembretes de cobrança', () => {
     expect(lerValor('')).toBeNull();
     expect(lerValor('abc')).toBeNaN();
     expect(dataCurta('2026-12-05')).toBe('05/12/2026');
+  });
+});
+
+describe('aviso de mensalidade para o dono', () => {
+  const m = { valor: 49.9, vence: '2027-01-05' };
+  it('não aparece antes dos 7 dias nem sem cobrança', () => {
+    expect(avisoDaMensalidade(m, '2026-12-28')).toBeNull();
+    expect(avisoDaMensalidade(null, '2027-01-04')).toBeNull();
+  });
+  it('avisa 7 dias antes, no dia e atrasada', () => {
+    expect(avisoDaMensalidade(m, '2026-12-29')).toEqual({ atrasada: false, titulo: 'Sua mensalidade vence em 7 dias', detalhe: `${valorEmReais(49.9)} · dia 05/01/2027` });
+    expect(avisoDaMensalidade(m, '2027-01-04')?.titulo).toBe('Sua mensalidade vence em 1 dia');
+    expect(avisoDaMensalidade(m, '2027-01-05')?.titulo).toBe('Sua mensalidade vence hoje');
+    expect(avisoDaMensalidade(m, '2027-01-08')).toMatchObject({ atrasada: true, titulo: 'Sua mensalidade está atrasada há 3 dias' });
+  });
+  it('sem valor mostra só a data', () => {
+    expect(avisoDaMensalidade({ valor: null, vence: '2027-01-05' }, '2027-01-05')?.detalhe).toBe('dia 05/01/2027');
   });
 });

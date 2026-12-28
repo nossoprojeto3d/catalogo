@@ -79,3 +79,20 @@ export function lerValor(texto: string): number | null {
   const n = Number(normal);
   return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : NaN;
 }
+
+/* ---------- aviso para o dono da loja (opção A de 28/12/2026) ---------- */
+
+export type MinhaMensalidade = { valor: number | null; vence: string };
+export type AvisoDoDono = { atrasada: boolean; titulo: string; detalhe: string };
+
+// Faixa no topo do painel do dono: 7 dias antes, no dia e depois de vencer. Fora disso, nada.
+export function avisoDaMensalidade(m: MinhaMensalidade | null, hoje: string): AvisoDoDono | null {
+  if (!m) return null;
+  const dias = diasAte(m.vence, hoje);
+  if (dias > AVISO_MENSALIDADE) return null;
+  const titulo = dias < 0 ? `Sua mensalidade está atrasada há ${emDias(-dias)}`
+    : dias === 0 ? 'Sua mensalidade vence hoje'
+    : `Sua mensalidade vence em ${emDias(dias)}`;
+  const detalhe = [m.valor != null ? valorEmReais(m.valor) : '', `dia ${dataCurta(m.vence)}`].filter(Boolean).join(' · ');
+  return { atrasada: dias < 0, titulo, detalhe };
+}

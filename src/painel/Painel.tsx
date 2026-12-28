@@ -17,6 +17,7 @@ import { BotaoLojas, TelaLojas } from './Lojas';
 import { AlertaDeErros, AvisoDeFalha, BotaoErros, TelaErros, useErros } from './CentralDeErros';
 import { avisarErro, LOJA, primeiroNome } from './nuvem';
 import { descreverAparelho, linkDeAjuda } from './ajuda';
+import { FaixaMensalidade, useMensalidade } from './Mensalidade';
 import type { Conta } from './Portao';
 import { Ficha, type Pedido } from './Ficha';
 import { comoFalha, definirAdmin, ErroPainel, FalhaDoServidor, gravar, lerDados, RAMO, type Dados } from './github';
@@ -63,6 +64,7 @@ export function Painel({ conta }: { conta?: Conta }) {
   const admin = !!conta?.membro.admin;
   const cadastros = useCadastros(admin);
   const erros = useErros(admin);
+  const mensalidade = useMensalidade(!!conta && !admin, !!import.meta.env.VITE_DEMO);
   // Falha do servidor para o dono da loja: avisa o administrador e mostra o WhatsApp.
   const [falhaDoDono, setFalhaDoDono] = useState<{ avisado: boolean } | null>(null);
   const telaAtualRef = useRef('');
@@ -393,6 +395,7 @@ export function Painel({ conta }: { conta?: Conta }) {
       logo={dados ? desenhoDaLogo(completarMarca(dados.arquivo.marca), (c) => urlImagem(c) ?? '') : undefined}>
       {falhaDoDono && <AvisoDeFalha whatsapp={ajudaNaFalha('não consegui salvar no painel')} avisado={falhaDoDono.avisado} fechar={() => setFalhaDoDono(null)} />}
       {admin && ['lista', 'cadastros', 'lojas'].includes(tela.tipo) && <AlertaDeErros erros={erros} verTodos={abrirErros} />}
+      {!admin && tela.tipo === 'lista' && <FaixaMensalidade mensalidade={mensalidade} loja={contexto.loja} />}
       {tela.tipo === 'erros' ? (
         <TelaErros erros={erros} voltar={fecharFicha} />
       ) : tela.tipo === 'cadastros' ? (

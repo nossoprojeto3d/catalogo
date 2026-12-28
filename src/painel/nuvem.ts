@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
-import type { Cobranca } from './cobranca';
+import type { Cobranca, MinhaMensalidade } from './cobranca';
 import type { Motivo } from './erros';
 import { PEDIDO_DA_PONTE } from './ponte';
 
@@ -156,6 +156,18 @@ export async function listarCobrancas(): Promise<Cobranca[]> {
 export async function salvarCobranca(c: Cobranca): Promise<void> {
   const { error } = await nuvem.from('catalogo_cobrancas').upsert({ ...c, atualizado_em: new Date().toISOString() });
   if (error) throw new Error('Não foi possível salvar a cobrança. Tente de novo.');
+}
+
+// Valor e vencimento da mensalidade da própria loja, para o aviso do dono. Sem cobrança, cortesia
+// ou falha: null (o aviso só não aparece).
+export async function minhaMensalidade(): Promise<MinhaMensalidade | null> {
+  try {
+    const { data, error } = await nuvem.rpc('catalogo_minha_mensalidade', { p_loja: LOJA });
+    const linha = !error && Array.isArray(data) ? data[0] : null;
+    return linha?.vence ? { valor: linha.valor == null ? null : Number(linha.valor), vence: linha.vence } : null;
+  } catch {
+    return null;
+  }
 }
 
 /* ---------- erros das lojas ---------- */
