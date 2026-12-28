@@ -716,14 +716,14 @@
         },
         {
           "nome": "Varinha Harry Potter",
-          "codigo": "HP-04",
           "descricao": "",
-          "preco": "24,99",
+          "preco": "29,90",
           "foto": "",
           "cores": [],
           "combos": {},
           "maisVendido": null,
-          "esgotado": false
+          "esgotado": false,
+          "codigo": "HP-04"
         },
         {
           "nome": "Vassoura Harry Potter",
