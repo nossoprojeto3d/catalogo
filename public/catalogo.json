@@ -672,14 +672,14 @@
       "produtos": [
         {
           "nome": "Chaveiro Harry Potter",
-          "codigo": "HP-05",
           "descricao": "",
-          "preco": "14,99",
+          "preco": "14,90",
           "foto": "",
           "cores": [],
           "combos": {},
           "maisVendido": null,
-          "esgotado": false
+          "esgotado": false,
+          "codigo": "HP-05"
         },
         {
           "nome": "Marcador de Pagina Harry Potter",
