@@ -705,14 +705,14 @@
         },
         {
           "nome": "Pomo de Ouro c/ Suporte",
-          "codigo": "HP-01",
           "descricao": "Réplica com suporte de exibição.",
-          "preco": "39,99",
+          "preco": "49,99",
           "foto": "",
           "cores": [],
           "combos": {},
           "maisVendido": null,
-          "esgotado": false
+          "esgotado": false,
+          "codigo": "HP-01"
         },
         {
           "nome": "Varinha Harry Potter",
