@@ -2,7 +2,7 @@
 // (catalogo_avisar_erro) e chama esta função, que não recebe nada: ela lê do banco os erros de quem
 // chamou que ainda não viraram e-mail. Envio pelo Brevo (o mesmo da Malha), com o segredo BREVO_KEY.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { montarEmail } from './email.ts';
+import { montarEmail, montarEmailDeTeste } from './email.ts';
 
 // Remetente já verificado na conta Brevo da Malha.
 const REMETENTE = { email: 'arquivos@malha.nossoprojeto3d.com.br', name: 'Painel do Catálogo' };
@@ -20,6 +20,10 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return responder({ erro: 'metodo' }, 405);
 
   const banco = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+  // Teste mensal (pg_cron, sem sessão). A trava no banco deixa passar um a cada 20 dias, chame quem chamar.
+  const pedido = await req.json().catch(() => ({}));
+  if (pedido?.teste === true) return responder(await enviarTeste(banco));
   const jwt = (req.headers.get('Authorization') ?? '').replace(/^Bearer\s+/i, '');
   const { data: usuario } = await banco.auth.getUser(jwt);
   if (!usuario?.user) return responder({ erro: 'acesso' }, 401);
@@ -41,8 +45,7 @@ Deno.serve(async (req) => {
   }
   if (!erros.length) return responder({ enviados: 0 });
 
-  const { data: admins } = await banco.from('catalogo_membros').select('email').eq('admin', true).eq('situacao', 'aprovado');
-  const para = (admins ?? []).map((a) => a.email);
+  const para = await administradores(banco);
 
   let enviados = 0;
   for (const e of erros) {
@@ -51,12 +54,7 @@ Deno.serve(async (req) => {
       try {
         const loja = e.loja as unknown as { nome: string; dominio: string | null };
         const { subject, text } = montarEmail(e, loja);
-        const r = await fetch('https://api.brevo.com/v3/smtp/email', {
-          method: 'POST',
-          headers: { 'api-key': chave, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sender: REMETENTE, to: para.map((email) => ({ email })), subject, textContent: text }),
-        });
-        if (!r.ok) recusa = `${r.status} ${(await r.text()).slice(0, 300)}`;
+        recusa = await enviar(chave, para, subject, text);
       } catch (falha) {
         recusa = String(falha);
       }
@@ -68,3 +66,35 @@ Deno.serve(async (req) => {
   }
   return responder({ enviados });
 });
+
+type Banco = ReturnType<typeof createClient>;
+
+async function administradores(banco: Banco): Promise<string[]> {
+  const { data } = await banco.from('catalogo_membros').select('email').eq('admin', true).eq('situacao', 'aprovado');
+  return (data ?? []).map((a: { email: string }) => a.email);
+}
+
+// Devolve '' se o Brevo aceitou, ou o motivo da recusa.
+async function enviar(chave: string, para: string[], subject: string, text: string): Promise<string> {
+  const r = await fetch('https://api.brevo.com/v3/smtp/email', {
+    method: 'POST',
+    headers: { 'api-key': chave, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ sender: REMETENTE, to: para.map((email) => ({ email })), subject, textContent: text }),
+  });
+  return r.ok ? '' : `${r.status} ${(await r.text()).slice(0, 300)}`;
+}
+
+async function enviarTeste(banco: Banco) {
+  const chave = Deno.env.get('BREVO_KEY');
+  if (!chave) return { teste: 'sem-chave' };
+  const limite = new Date(Date.now() - 20 * 24 * 3600 * 1000).toISOString();
+  const { data: trava } = await banco.from('catalogo_email_teste')
+    .update({ ultimo_em: new Date().toISOString() }).eq('id', 1).lt('ultimo_em', limite).select('id');
+  if (!trava?.length) return { teste: 'cedo' };
+  const para = await administradores(banco);
+  if (!para.length) return { teste: 'sem-administrador' };
+  const { subject, text } = montarEmailDeTeste();
+  const recusa = await enviar(chave, para, subject, text).catch((falha) => String(falha));
+  if (recusa) console.error('teste mensal recusado:', recusa);
+  return { teste: recusa ? 'recusado' : 'enviado' };
+}

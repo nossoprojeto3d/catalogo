@@ -14,7 +14,7 @@ import { tipoDaImagem } from '../demo';
 import { imagemDemo } from '../demo';
 import { AvisoPedidos, Sino, TelaCadastros, useCadastros } from './Cadastros';
 import { BotaoLojas, TelaLojas } from './Lojas';
-import { AlertaDeErros, AvisoDeFalha, BotaoErros, TelaErros, useErros } from './Erros';
+import { AlertaDeErros, AvisoDeFalha, BotaoErros, TelaErros, useErros } from './CentralDeErros';
 import { avisarErro, LOJA, primeiroNome } from './nuvem';
 import { descreverAparelho, linkDeAjuda } from './ajuda';
 import type { Conta } from './Portao';

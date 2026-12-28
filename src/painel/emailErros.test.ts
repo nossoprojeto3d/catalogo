@@ -16,3 +16,10 @@ describe('e-mail de erro para o administrador', () => {
     expect(montarEmail(e, { nome: 'M', dominio: null }).text).toContain('https://nossoprojeto3d.com.br/malucca-3d/painel/');
   });
 });
+
+describe('e-mail do teste mensal', () => {
+  it('não usa a marca de erro no assunto, para a IA da caixa não tratar como erro', async () => {
+    const { montarEmailDeTeste, MARCA_DO_ASSUNTO } = await import('../../supabase/functions/catalogo-erros/email');
+    expect(montarEmailDeTeste().subject.startsWith(MARCA_DO_ASSUNTO)).toBe(false);
+  });
+});

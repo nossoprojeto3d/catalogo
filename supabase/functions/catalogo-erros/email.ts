@@ -27,3 +27,21 @@ export function montarEmail(e: ErroParaEmail, loja: { nome: string; dominio: str
     ].join('\n'),
   };
 }
+
+// Teste mensal (pg_cron): mantém a chave do Brevo em uso. Assunto diferente de propósito, para a IA
+// da caixa de entrada não tratar como erro.
+export const ASSUNTO_DO_TESTE = '[TESTE CATÁLOGO] O e-mail de erro das lojas está funcionando';
+
+export function montarEmailDeTeste() {
+  return {
+    subject: ASSUNTO_DO_TESTE,
+    text: [
+      'Teste mensal automático do e-mail de erro do painel do catálogo.',
+      '',
+      'Se este e-mail chegou, os avisos de erro das lojas continuam saindo. Não precisa fazer nada.',
+      'Ele existe porque o Brevo desativa a chave depois de 90 dias sem uso.',
+      '',
+      'Se no começo de um mês ele não chegar, confira a chave catalogo-erros no Brevo e o segredo BREVO_KEY no Supabase.',
+    ].join('\n'),
+  };
+}
