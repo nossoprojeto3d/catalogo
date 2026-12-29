@@ -31,7 +31,7 @@ function Parecidos({ produto }: { produto: Produto }) {
       <ul className="sem-barra -mx-5 mt-3 flex gap-3 overflow-x-auto px-5 md:mx-0 md:px-0">
         {lista.map((p) => (
           <li key={chaveProduto(p)} className="w-28 shrink-0">
-            <button type="button" onClick={() => abrir(p)} className="block w-full text-left">
+            <button type="button" onClick={() => abrir(p, 'veja_tambem')} className="block w-full text-left">
               <div className="aspect-square overflow-hidden rounded-xl bg-superficie-2"><FotoProduto decorativa produto={p} tamanhos="112px" /></div>
               <p className="mt-1.5 truncate text-[13px] font-medium">{p.nome}</p>
             </button>
@@ -51,7 +51,7 @@ function InformacoesDoProduto() {
   if (!itens.length) return null;
   return (
     <>
-      <button type="button" onClick={() => setAberta(true)} className="mt-3 flex min-h-11 w-full items-center gap-2.5 text-left text-[15px] font-medium">
+      <button type="button" onClick={() => { medir('duvida_aberta', { pergunta: 'Garantia, cuidados e cores', local: 'produto' }); setAberta(true); }} className="mt-3 flex min-h-11 w-full items-center gap-2.5 text-left text-[15px] font-medium">
         <Info size={20} className="shrink-0 text-suave" />
         {ehAntesDePedirPadrao(itens) ? 'Garantia, cuidados e cores' : 'Antes de pedir'}
         <CaretRight size={18} className="ml-auto shrink-0 text-suave" />
@@ -86,6 +86,7 @@ function Corpo({ produto, escolha }: { produto: Produto; escolha: ReturnType<typ
     try {
       if (navigator.share) await navigator.share({ title: produto.nome, url });
       else { await navigator.clipboard.writeText(url); toast('Link copiado'); }
+      medir('produto_compartilhado', { produto: produto.nome, categoria: produto.categoria });
     } catch { /* cancelado */ }
   };
   return (
@@ -124,13 +125,13 @@ function Acoes({ produto, escolha, fechar }: { produto: Produto; escolha: Return
     fechar();
     setTimeout(() => toast('Colocado na sacola', {
       description: `${quantidade} x ${produto.nome}${[versao, cor].filter(Boolean).map((t) => `, ${t}`).join('')}`,
-      action: { label: 'Ver sacola', onClick: () => setLista(true) },
+      action: { label: 'Ver sacola', onClick: () => { medir('sacola_aberta', { local: 'aviso' }); setLista(true); } },
     }), 750);
   };
 
   if (produto.esgotado) {
     return (
-      <BotaoLink href={linkWhatsapp(mensagemAviseMe(produto))} target="_blank" rel="noopener" icone={<BellRinging size={20} />} className="w-full" data-evento="pedido_avise_me" data-produto={produto.nome} data-categoria={produto.categoria}>
+      <BotaoLink href={linkWhatsapp(mensagemAviseMe(produto))} target="_blank" rel="noopener" icone={<BellRinging size={20} />} className="w-full" data-evento="pedido_avise_me" data-link="produto" data-produto={produto.nome} data-categoria={produto.categoria}>
         Avise-me quando voltar
       </BotaoLink>
     );
@@ -143,7 +144,7 @@ function Acoes({ produto, escolha, fechar }: { produto: Produto; escolha: Return
       {faltaCor ? (
         <Botao onClick={exigirCor} icone={<IconeWhats />} aria-disabled>Pedir, {textoTotal}</Botao>
       ) : (
-        <BotaoLink href={linkWhatsapp(mensagemPedido([{ produto: escolhido, quantidade, cor, versao }]))} target="_blank" rel="noopener" icone={<IconeWhats />} data-evento="pedido_whatsapp" data-produto={produto.nome} data-categoria={produto.categoria} data-cor={cor || undefined}>
+        <BotaoLink href={linkWhatsapp(mensagemPedido([{ produto: escolhido, quantidade, cor, versao }]))} target="_blank" rel="noopener" icone={<IconeWhats />} data-evento="pedido_whatsapp" data-link="produto" data-produto={produto.nome} data-categoria={produto.categoria} data-cor={cor || undefined}>
           Pedir, {textoTotal}
         </BotaoLink>
       )}
@@ -201,7 +202,7 @@ export function TelaProduto() {
   useEffect(() => {
     if (!produto) return;
     setExibido(produto);
-    medir('ver_produto', { produto: produto.nome, categoria: produto.categoria });
+    medir('ver_produto', { produto: produto.nome, categoria: produto.categoria, local: useUI.getState().origemProduto });
   }, [produto]);
   const fechar = () => abrir(null);
   const rolagem = useRef<HTMLDivElement>(null);

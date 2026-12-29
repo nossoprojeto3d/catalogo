@@ -7,5 +7,6 @@ declare global {
 }
 
 export function medir(evento: string, params?: Record<string, string | number | boolean>) {
-  window.np3dTrack?.(evento, params);
+  // `pagina` separa os projetos no Analytics (os links já mandam sozinhos).
+  window.np3dTrack?.(evento, { ...params, pagina: 'catalogo' });
 }

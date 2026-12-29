@@ -4,6 +4,7 @@ import { categoriasDeVarejo, ordenarPor, queridinhos, type Categoria, type Ordem
 import { TAMANHO_LOTE } from '../lib/config';
 import { avisoDaCategoria, ehCategoriaDeBrindes, listarQuantidades, loja, quantidadesCombo, tonsDoFundo, type Aviso } from '../lib/loja';
 import { urlFoto } from '../lib/fotos';
+import { medir } from '../lib/medicao';
 import { MENSAGEM_GERAL, linkWhatsapp } from '../lib/whatsapp';
 import { useUI } from '../store/ui';
 import { Banners } from './Banners';
@@ -47,7 +48,7 @@ function AvisoErro() {
 // As duas portas de entrada: quem compra uma peça e quem compra em quantidade.
 function Porta({ href, titulo, texto, acao, produto, icone }: { href: string; titulo: string; texto: string; acao: string; produto: Produto | null; icone: React.ReactNode }) {
   return (
-    <a href={href} className="group grid min-h-[168px] grid-cols-[1fr_42%] overflow-hidden rounded-3xl bg-superficie ring-1 ring-linha transition-shadow hover:shadow-(--shadow-suave) md:min-h-[240px]">
+    <a href={href} data-evento="categoria_aberta" data-categoria={href === '#brindes' ? 'Brindes' : 'Todas'} data-link="porta" className="group grid min-h-[168px] grid-cols-[1fr_42%] overflow-hidden rounded-3xl bg-superficie ring-1 ring-linha transition-shadow hover:shadow-(--shadow-suave) md:min-h-[240px]">
       <div className="flex flex-col justify-between gap-3 p-4 md:p-7">
         <div>
           <h2 className="titulo text-[22px] md:text-[30px]">{titulo}</h2>
@@ -116,7 +117,7 @@ export function PaginaInicio() {
                 const foto = comFoto(c.produtos);
                 return (
                   <li key={c.nome} className="w-[84px] shrink-0 md:w-28">
-                    <a href={c.href} className="block text-center">
+                    <a href={c.href} data-evento="categoria_aberta" data-categoria={c.nome} data-link="atalho" className="block text-center">
                       <div className="aspect-square overflow-hidden rounded-full bg-superficie-2 ring-1 ring-linha">
                         {foto && <FotoProduto decorativa produto={foto} tamanhos="112px" />}
                       </div>
@@ -231,9 +232,9 @@ export function PaginaProdutos({ categoria }: { categoria?: string }) {
       {aviso && <AvisoPromocao aviso={aviso} />}
       {/* No celular a categoria é escolhida pelo botão abaixo, que abre a gaveta. */}
       <ul className="mt-4 hidden flex-wrap gap-2 md:flex">
-        <li><a href="#produtos" className={`block ${chip(!categoria)}`} aria-current={!categoria ? 'page' : undefined}>Todas</a></li>
+        <li><a href="#produtos" data-evento="categoria_aberta" data-categoria="Todas" data-link="etiqueta" className={`block ${chip(!categoria)}`} aria-current={!categoria ? 'page' : undefined}>Todas</a></li>
         {categorias.map((c) => (
-          <li key={c.nome}><a href={`#categoria/${encodeURIComponent(c.nome)}`} className={`block whitespace-nowrap ${chip(c.nome === categoria)}`} aria-current={c.nome === categoria ? 'page' : undefined}>{c.nome}</a></li>
+          <li key={c.nome}><a href={`#categoria/${encodeURIComponent(c.nome)}`} data-evento="categoria_aberta" data-categoria={c.nome} data-link="etiqueta" className={`block whitespace-nowrap ${chip(c.nome === categoria)}`} aria-current={c.nome === categoria ? 'page' : undefined}>{c.nome}</a></li>
         ))}
       </ul>
       <div className="mt-4 flex items-center gap-2 md:justify-between md:gap-3">
@@ -245,7 +246,7 @@ export function PaginaProdutos({ categoria }: { categoria?: string }) {
         <label className="flex shrink-0 items-center gap-2 text-[14px] text-suave">
           <span className="sr-only md:not-sr-only">Ordenar</span>
           {/* 16px no celular: com menos, o iPhone dá zoom ao abrir o seletor. */}
-          <select value={ordem} onChange={(e) => setOrdem(e.target.value as Ordem)} className="h-11 rounded-full bg-superficie px-3 text-[16px] font-medium text-texto ring-1 ring-linha md:text-[14px]">
+          <select value={ordem} onChange={(e) => { medir('ordem_alterada', { opcao: e.target.value }); setOrdem(e.target.value as Ordem); }} className="h-11 rounded-full bg-superficie px-3 text-[16px] font-medium text-texto ring-1 ring-linha md:text-[14px]">
             {ORDENS.map((o) => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
           </select>
         </label>

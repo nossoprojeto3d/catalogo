@@ -5,6 +5,7 @@ import { temVersoes, type Produto } from '../lib/catalogo';
 import { corDaBolinha } from '../lib/cores';
 import { voarParaSacola } from '../lib/efeitos';
 import { listarQuantidades, quantidadesCombo } from '../lib/loja';
+import { medir } from '../lib/medicao';
 import { paraNumero, precoUnitario, textoPreco } from '../lib/preco';
 import { useLista } from '../store/lista';
 import { useUI } from '../store/ui';
@@ -24,6 +25,14 @@ export function Preco({ produto, grande = false }: { produto: Produto; grande?: 
   );
 }
 
+// Em qual lista o card está, para a medição.
+function origemDoCard(): string {
+  const { pagina } = useUI.getState();
+  if (pagina.tipo === 'inicio') return 'queridinhos';
+  if (pagina.tipo === 'brindes') return 'brindes';
+  return pagina.categoria ? 'categoria' : 'todas';
+}
+
 // Sem cor nem versão para escolher, a sacola do card adiciona na hora. Com elas (ou na
 // área de brindes, onde a quantidade importa), abre a compra rápida.
 export function CardProduto({ produto, brindes = false, prioridade = false }: { produto: Produto; brindes?: boolean; prioridade?: boolean }) {
@@ -34,10 +43,13 @@ export function CardProduto({ produto, brindes = false, prioridade = false }: { 
   const foto = useRef<HTMLDivElement>(null);
 
   const naSacola = () => {
-    if (brindes || produto.cores.length > 0 || temVersoes(produto)) return setCompra(produto);
+    if (brindes || produto.cores.length > 0 || temVersoes(produto)) {
+      medir('compra_rapida', { produto: produto.nome, categoria: produto.categoria, local: origemDoCard() });
+      return setCompra(produto);
+    }
     voarParaSacola(foto.current).then(() => {
-      adicionar(produto, 1, '');
-      toast('Colocado na sacola', { description: produto.nome, action: { label: 'Ver sacola', onClick: () => setLista(true) } });
+      adicionar(produto, 1, '', '', 'card');
+      toast('Colocado na sacola', { description: produto.nome, action: { label: 'Ver sacola', onClick: () => { medir('sacola_aberta', { local: 'aviso' }); setLista(true); } } });
     });
   };
 
@@ -45,7 +57,7 @@ export function CardProduto({ produto, brindes = false, prioridade = false }: { 
     // Foto e nome numa linha da grade, preço na seguinte: os preços ficam na mesma
     // altura, e a folga só aparece na linha em que algum nome quebra.
     <li className="relative row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0">
-      <button type="button" onClick={() => abrir(produto)} className="group row-span-2 grid w-full grid-rows-subgrid gap-y-0 text-left" aria-label={`${produto.esgotado ? 'Esgotado. ' : ''}${produto.nome}, ${aPartirDe(produto) ? 'a partir de ' : ''}${textoPreco(precoUnitario(produto))}`}>
+      <button type="button" onClick={() => abrir(produto, origemDoCard())} className="group row-span-2 grid w-full grid-rows-subgrid gap-y-0 text-left" aria-label={`${produto.esgotado ? 'Esgotado. ' : ''}${produto.nome}, ${aPartirDe(produto) ? 'a partir de ' : ''}${textoPreco(precoUnitario(produto))}`}>
         <div className="min-w-0">
           <div ref={foto} className="relative aspect-square overflow-hidden rounded-2xl bg-superficie-2">
             <FotoProduto decorativa prioridade={prioridade} produto={produto} className="transition-transform duration-500 ease-(--ease-saida) group-hover:scale-[1.03]" />

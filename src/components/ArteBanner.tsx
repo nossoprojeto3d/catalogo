@@ -136,6 +136,6 @@ export function ArteBanner({ banner: b, foto, link = true, prioridade }: Props) 
   const estilo: CSSProperties = { background: b.fundo, color: tons.texto };
   const nome = nomeDoDestino(b.destino);
   return link
-    ? <a href={b.destino} aria-label={`${b.titulo}: ver ${nome || 'as peças'}`} className={classe} style={estilo}>{conteudo}</a>
+    ? <a href={b.destino} data-evento="clique_banner" data-opcao={b.titulo} data-destino={nome || 'Todas'} data-link="banner" aria-label={`${b.titulo}: ver ${nome || 'as peças'}`} className={classe} style={estilo}>{conteudo}</a>
     : <div className={classe} style={estilo}>{conteudo}</div>;
 }

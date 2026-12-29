@@ -102,6 +102,7 @@ function Conteudo({ fechar }: { fechar: () => void }) {
           icone={<IconeWhats />}
           className="mt-4 w-full"
           data-evento="pedido_lista"
+          data-link="sacola"
           data-itens={String(quantidade)}
         >
           Enviar pedido no WhatsApp

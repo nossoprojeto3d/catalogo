@@ -30,7 +30,7 @@ export function Busca() {
   // Mede o termo buscado depois que a pessoa para de digitar.
   useEffect(() => {
     if (adiado.trim().length < 2) return;
-    const t = setTimeout(() => medir('busca', { termo: adiado.trim(), resultados: resultados.length }), 1200);
+    const t = setTimeout(() => medir('busca', { termo: adiado.trim(), resultados: resultados.length, opcao: resultados.length ? 'achou' : 'nada encontrado' }), 1200);
     return () => clearTimeout(t);
   }, [adiado, resultados.length]);
 
@@ -74,7 +74,7 @@ export function Busca() {
             <ul>
               {resultados.slice(0, 40).map((p) => (
                 <li key={chaveProduto(p) + p.categoria}>
-                  <button type="button" onClick={() => { setAberta(false); abrir(p); }} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left active:bg-texto/5 hover:bg-texto/5">
+                  <button type="button" onClick={() => { setAberta(false); abrir(p, 'busca'); }} className="flex w-full items-center gap-3 rounded-2xl p-2 text-left active:bg-texto/5 hover:bg-texto/5">
                     <div className="size-14 shrink-0 overflow-hidden rounded-xl bg-superficie-2"><FotoProduto decorativa produto={p} tamanhos="56px" /></div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-[15px] font-medium">{p.nome}</p>

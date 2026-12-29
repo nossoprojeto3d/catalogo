@@ -32,7 +32,7 @@ function salvar(itens: ItemSalvo[]) {
 
 type EstadoLista = {
   itens: ItemSalvo[];
-  adicionar: (p: Produto, quantidade: number, cor: string, versao?: string) => void;
+  adicionar: (p: Produto, quantidade: number, cor: string, versao?: string, local?: string) => void;
   mudarQuantidade: (alvo: Alvo, quantidade: number) => void;
   remover: (alvo: Alvo) => void;
   limpar: () => void;
@@ -45,14 +45,14 @@ export const useLista = create<EstadoLista>((set, get) => {
   const atualizar = (itens: ItemSalvo[]) => { salvar(itens); set({ itens }); };
   return {
     itens: ler(),
-    adicionar(p, quantidade, cor, versao = '') {
+    adicionar(p, quantidade, cor, versao = '', local = 'produto') {
       const novo = { chave: chaveProduto(p), cor, versao };
       const itens = get().itens.map((i) => ({ ...i }));
       const existente = itens.find((i) => mesmo(i, novo));
       if (existente) existente.quantidade += quantidade;
       else itens.push({ ...novo, quantidade });
       atualizar(itens.map((i) => ({ ...i })));
-      medir('lista_adicionado', { produto: p.nome, categoria: p.categoria });
+      medir('lista_adicionado', { produto: p.nome, categoria: p.categoria, local });
     },
     mudarQuantidade(alvo, quantidade) {
       atualizar(get().itens.map((i) => (mesmo(i, alvo) ? { ...i, quantidade: Math.max(1, Math.min(QUANTIDADE_MAXIMA, quantidade)) } : i)));

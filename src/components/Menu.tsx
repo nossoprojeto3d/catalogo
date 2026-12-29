@@ -28,13 +28,13 @@ export function Menu() {
             <BotaoIcone onClick={fechar} aria-label="Fechar" className="-mr-2"><X size={22} /></BotaoIcone>
           </div>
           <nav aria-label="Categorias" className="overflow-y-auto overscroll-contain px-3 pb-[max(16px,env(safe-area-inset-bottom))]">
-            <a href="#produtos" onClick={fechar} className={linha}><span className={iconeBase}><SquaresFour size={22} /></span>Todas as peças<CaretRight size={18} className="ml-auto text-suave" /></a>
-            {loja().vendeBrindes && <a href="#brindes" onClick={fechar} className={linha}><span className={`${iconeBase} !bg-acento !text-sobre-acento`}><Gift size={22} /></span>Brindes para seus clientes<CaretRight size={18} className="ml-auto text-suave" /></a>}
+            <a href="#produtos" data-evento="categoria_aberta" data-categoria="Todas" data-link="menu" onClick={fechar} className={linha}><span className={iconeBase}><SquaresFour size={22} /></span>Todas as peças<CaretRight size={18} className="ml-auto text-suave" /></a>
+            {loja().vendeBrindes && <a href="#brindes" data-evento="categoria_aberta" data-categoria="Brindes" data-link="menu" onClick={fechar} className={linha}><span className={`${iconeBase} !bg-acento !text-sobre-acento`}><Gift size={22} /></span>Brindes para seus clientes<CaretRight size={18} className="ml-auto text-suave" /></a>}
             <div className="mx-2 my-1.5 border-t border-linha" />
             {categoriasDeVarejo(categorias).map((c) => {
               const foto = c.produtos.find((p) => !p.esgotado && urlFoto(p));
               return (
-                <a key={c.nome} href={`#categoria/${encodeURIComponent(c.nome)}`} onClick={fechar} className={linha}>
+                <a key={c.nome} href={`#categoria/${encodeURIComponent(c.nome)}`} data-evento="categoria_aberta" data-categoria={c.nome} data-link="menu" onClick={fechar} className={linha}>
                   <span className={iconeBase}>{foto && <FotoProduto decorativa produto={foto} tamanhos="44px" />}</span>
                   {c.nome}
                   <CaretRight size={18} className="ml-auto text-suave" />

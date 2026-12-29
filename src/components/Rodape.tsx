@@ -26,7 +26,7 @@ export function Rodape() {
             <IconeWhats /> WhatsApp
           </a>
           {instagram && (
-            <a href={`https://instagram.com/${instagram}`} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2">
+            <a href={`https://instagram.com/${instagram}`} data-link="rodape" target="_blank" rel="noopener" className="inline-flex min-h-11 items-center gap-2">
               <InstagramLogo size={20} /> @{instagram}
             </a>
           )}

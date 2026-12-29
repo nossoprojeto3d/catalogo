@@ -15,6 +15,8 @@ type Estado = {
   bloqueada: boolean;
   pagina: Pagina;
   produtoAberto: Produto | null;
+  // De onde a peça foi aberta (só para a medição): queridinhos, categoria, todas, brindes, busca, veja_tambem ou link.
+  origemProduto: string;
   compraRapida: Produto | null;
   listaAberta: boolean;
   buscaAberta: boolean;
@@ -22,7 +24,7 @@ type Estado = {
   setCatalogo: (catalogo: CatalogoCarregado) => void;
   setErro: () => void;
   setPagina: (p: Pagina) => void;
-  abrirProduto: (p: Produto | null) => void;
+  abrirProduto: (p: Produto | null, origem?: string) => void;
   setCompraRapida: (p: Produto | null) => void;
   setListaAberta: (v: boolean) => void;
   setBuscaAberta: (v: boolean) => void;
@@ -36,6 +38,7 @@ export const useUI = create<Estado>((set) => ({
   bloqueada: false,
   pagina: { tipo: 'inicio' },
   produtoAberto: null,
+  origemProduto: 'link',
   compraRapida: null,
   listaAberta: false,
   buscaAberta: false,
@@ -43,7 +46,7 @@ export const useUI = create<Estado>((set) => ({
   setCatalogo: ({ categorias, banners, bloqueada = false }) => set({ categorias, banners, bloqueada, status: 'pronto' }),
   setErro: () => set({ status: 'erro' }),
   setPagina: (pagina) => set({ pagina }),
-  abrirProduto: (produtoAberto) => set({ produtoAberto }),
+  abrirProduto: (produtoAberto, origemProduto = 'link') => set({ produtoAberto, origemProduto }),
   setCompraRapida: (compraRapida) => set({ compraRapida }),
   setListaAberta: (listaAberta) => set({ listaAberta }),
   setBuscaAberta: (buscaAberta) => set({ buscaAberta }),

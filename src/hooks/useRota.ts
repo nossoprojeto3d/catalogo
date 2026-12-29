@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { medir } from '../lib/medicao';
 import { useUI, type Pagina } from '../store/ui';
 
 // As páginas moram no hash: o link pode ser compartilhado e o "voltar" do
@@ -35,6 +36,9 @@ export function useRota() {
       if (atual !== hashDaPagina(pagina)) window.scrollTo(0, 0);
     };
     aplicar();
+    // Quem já chega numa categoria (link do site, do Instagram): os cliques aqui dentro são medidos nos próprios links.
+    const chegada = lerRota(location.hash);
+    if (chegada && chegada.tipo !== 'inicio') medir('categoria_aberta', { categoria: chegada.tipo === 'brindes' ? 'Brindes' : chegada.categoria ?? 'Todas', local: 'link' });
     window.addEventListener('hashchange', aplicar);
     return () => window.removeEventListener('hashchange', aplicar);
   }, [setPagina]);

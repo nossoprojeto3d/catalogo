@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { Drawer } from 'vaul';
 import { temVersoes, type Produto } from '../lib/catalogo';
+import { medir } from '../lib/medicao';
 import { useDesktop } from '../hooks/useTela';
 import { useLista } from '../store/lista';
 import { useUI } from '../store/ui';
@@ -18,11 +19,11 @@ function Conteudo({ produto, fechar }: { produto: Produto; fechar: () => void })
 
   const colocar = () => {
     if (escolha.faltaCor) return escolha.setPedirCor(true);
-    adicionar(produto, escolha.quantidade, escolha.cor, escolha.versao);
+    adicionar(produto, escolha.quantidade, escolha.cor, escolha.versao, 'compra_rapida');
     fechar();
     toast('Colocado na sacola', {
       description: `${escolha.quantidade} x ${produto.nome}${[escolha.versao, escolha.cor].filter(Boolean).map((t) => `, ${t}`).join('')}`,
-      action: { label: 'Ver sacola', onClick: () => setLista(true) },
+      action: { label: 'Ver sacola', onClick: () => { medir('sacola_aberta', { local: 'aviso' }); setLista(true); } },
     });
   };
 

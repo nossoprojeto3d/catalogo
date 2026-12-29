@@ -1,6 +1,7 @@
 import { Plus } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { ehAntesDePedirPadrao, loja } from '../lib/loja';
+import { medir } from '../lib/medicao';
 import { useUI } from '../store/ui';
 
 
@@ -23,7 +24,7 @@ export function AntesDePedir() {
               <button
                 type="button"
                 aria-expanded={estaAberto}
-                onClick={() => setAberto(estaAberto ? null : i)}
+                onClick={() => { if (!estaAberto) medir('duvida_aberta', { pergunta: item.titulo, local: 'pagina' }); setAberto(estaAberto ? null : i); }}
                 className="flex w-full items-center justify-between gap-4 py-3.5 text-left text-[16px] font-medium"
               >
                 {item.titulo}
