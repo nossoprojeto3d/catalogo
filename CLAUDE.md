@@ -141,3 +141,12 @@ Usado pelo `/conferir-site`, no celular e no desktop (`npm run build && npm run 
 10. Link compartilhado `#produto/<CODIGO>` abre o produto; o "voltar" do celular fecha a tela.
 11. Aviso de cookies: no celular, o botão flutuante do WhatsApp fica escondido até a resposta e volta depois dela.
 12. Painel: abas Peças, Banners e Loja. Em Banners, criar um banner escolhendo modelo, cor e fotos das peças, conferir as prévias de celular e computador, mudar a ordem, pausar e apagar; em Loja, salvar um combo e conferir no site. "Área da loja" no rodapé abre `/catalogo/painel/`. No site oficial, sem chave real, conferir só a tela de configuração: salvar de verdade grava na `main` e publica. Para testar o resto, usar a prévia local (grava na branch `teste`) ou simular a API do GitHub no navegador.
+
+## A fazer
+
+Levantado em 28/12/2026. Ao concluir um item, apague a linha daqui.
+
+- [ ] **Junior:** marcar de 6 a 8 queridinhos e cadastrar mais brindes pelo painel. Depois, conferir como ficam aqui e no site principal, que usa os mesmos dados.
+- [ ] Acompanhar o primeiro vencimento de uma loja de cliente e conferir o botão "Paga" da Cobrança, que ainda não foi usado de verdade.
+- [ ] Criar um teste de tela no celular: abrir, buscar, montar a sacola e conferir o link do WhatsApp sem enviar. Só há testes de unidade. Roda no computador e a pedido, fora do CI.
+- [ ] **A partir de 25/01/2027:** ler no Google Analytics de onde cada peça é aberta (`ver_produto` com `local`), os banners e a sacola antes de mexer no layout. Comparar só dados a partir de 29/12/2026.
